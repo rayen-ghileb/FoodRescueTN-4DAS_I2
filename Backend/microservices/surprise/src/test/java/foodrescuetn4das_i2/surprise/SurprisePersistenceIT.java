@@ -28,6 +28,7 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.UUID;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -60,6 +61,35 @@ class SurprisePersistenceIT {
 
     @Autowired
     private EntityManager entityManager;
+
+    @Test
+    void actuatorReportsHealthInfoAndHttpMetricsWithoutEureka() throws Exception {
+        HttpClient client = HttpClient.newHttpClient();
+        JsonMapper json = JsonMapper.builder().build();
+        String baseUrl = "http://127.0.0.1:" + port;
+
+        HttpResponse<String> health = client.send(HttpRequest.newBuilder(
+                URI.create(baseUrl + "/actuator/health")).GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(health.statusCode()).isEqualTo(200);
+        assertThat(json.readTree(health.body()).get("status").asText()).isEqualTo("UP");
+
+        HttpResponse<String> info = client.send(HttpRequest.newBuilder(
+                URI.create(baseUrl + "/actuator/info")).GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(info.statusCode()).isEqualTo(200);
+        assertThat(json.readTree(info.body()).get("app").get("name").asText()).isEqualTo("Surprise");
+
+        client.send(HttpRequest.newBuilder(URI.create(baseUrl + "/api/surprise-baskets/hello"))
+                .GET().build(), HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> metrics = client.send(HttpRequest.newBuilder(
+                URI.create(baseUrl + "/actuator/metrics/http.server.requests"))
+                .GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(metrics.statusCode()).isEqualTo(200);
+        assertThat(json.readTree(metrics.body()).get("name").asText()).isEqualTo("http.server.requests");
+
+        HttpResponse<String> loggers = client.send(HttpRequest.newBuilder(
+                URI.create(baseUrl + "/actuator/loggers")).GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(loggers.statusCode()).isEqualTo(404);
+    }
 
     @Test
     void startsWithMigratedPostgresqlAndServesHello() throws Exception {
