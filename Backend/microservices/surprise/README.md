@@ -1,155 +1,167 @@
 # Surprise Basket Marketplace Service
 
-FoodRescue TN service for discounted surplus-food baskets. This stage provides five JPA entities, PostgreSQL migrations, repositories, and a working Hello endpoint. PaymentSimulation stores mock-payment data only; order processing and payment execution are outside this stage.
+FoodRescue TN microservice that lets restaurants and bakeries sell unsold food as discounted **surprise baskets**. Citizens reserve baskets, pay (simulated), receive a pickup code, and collect the basket at the shop.
 
-The existing repository uses `Backend/microservices/surprise`, package `foodrescuetn4das_i2.surprise`, Java 17, Spring Boot 4.1.2, and Maven. These conventions are preserved. Dependencies are limited to Spring MVC, Spring Data JPA/Hibernate, PostgreSQL, Flyway, springdoc-openapi/Swagger UI, and JUnit/Spring Boot Test. There is no dependency on Redis, RabbitMQ, Keycloak, Eureka, or Config Server. No shared infrastructure exists in this checkout. The existing application name `Surprise` and `/api/surprise-baskets` prefix remain available for future integration.
+| | |
+| --- | --- |
+| Port | `8086` |
+| Eureka name | `SURPRISE` (instance id `Surprise:8086`) |
+| Gateway route | `Path=/api/surprise-baskets/**` → `lb://SURPRISE` |
+| Database | PostgreSQL `surprise_basket_db` (own database, Flyway migrations) |
+| Stack | Java 17, Spring Boot 4.1.2, Spring Data JPA, Flyway, Bean Validation, springdoc-openapi, Eureka client, Actuator |
 
-## Start PostgreSQL
+## Architecture inside the service
 
-Run all commands from `Backend/microservices/surprise`. Install Java 17+ and Maven, and start Docker Desktop first.
-
-```sh
-docker compose up -d --wait postgres
+```text
+controllers/   REST endpoints, HTTP status codes, @Valid on request bodies
+dto/           request/response records (validation rules + Swagger examples)
+service/       business rules, transactions
+repository/    Spring Data JPA
+entity/        JPA entities + status enums
+exception/     custom exceptions + GlobalExceptionHandler (Problem Details)
+config/        OpenAPI (bearer token security scheme)
+health/        custom health indicator (checks the 5 tables exist)
 ```
 
-This starts only this service's PostgreSQL 18.4, with its own Compose project `foodrescue-surprise`, network, volume, and database `surprise_basket_db`. It binds to `127.0.0.1:5546`, leaving an existing PostgreSQL on port 5432 alone. No fixed container name is used.
+Controllers never touch repositories; entities never leave the service layer (they are mapped to DTOs).
 
-Development defaults:
+## Data model
 
-| Environment variable | Default | Purpose |
+```text
+SurpriseBasket 1 ── * BasketDescription
+SurpriseBasket 1 ── * BasketOrder 1 ── 0..1 PickupCode
+                                  1 ── 0..1 PaymentSimulation
+```
+
+`offerId` (Donation service) and `buyerUserId` (User service) are external ids only: no foreign key to another service's database.
+
+## API
+
+All endpoints are under `/api/surprise-baskets`.
+
+| Method | Path | Success | Errors |
+| --- | --- | --- | --- |
+| POST | `/` | 201 + `Location` | 400 |
+| GET | `/?governorate=&status=` | 200 | 400 |
+| GET | `/{id}` | 200 | 404 |
+| PUT | `/{id}` | 200 | 400, 404, 409 |
+| POST | `/{id}/cancel` | 200 | 404, 409 |
+| DELETE | `/{id}` | 204 | 404, 409 |
+| POST | `/{id}/descriptions` | 201 | 400, 404 |
+| GET | `/{id}/descriptions` | 200 | 404 |
+| DELETE | `/{id}/descriptions/{descriptionId}` | 204 | 404 |
+| POST | `/orders` | 201 + `Location` | 400, 404, 409 |
+| GET | `/orders?buyerUserId=&basketId=` | 200 | 400 |
+| GET | `/orders/{id}` | 200 | 404 |
+| POST | `/orders/{id}/pay` | 200 | 404, 409 |
+| POST | `/orders/{id}/collect` | 200 | 400, 404, 409 |
+| POST | `/orders/{id}/cancel` | 200 | 404, 409 |
+| GET | `/hello` | 200 | – |
+
+### Business rules
+
+- A basket with stock `0` is `SOLD_OUT`; with stock > 0 it is `AVAILABLE`.
+- An order is accepted only if the basket is `AVAILABLE` and has enough stock (otherwise **409**). The basket row is locked during the order (`PESSIMISTIC_WRITE`) so two buyers cannot take the same last basket.
+- `totalPrice = price × quantity`. Each order gets a unique 8-character pickup code valid 24 h (`PICKUP_CODE_VALIDITY_HOURS`) and a `PENDING` payment simulation.
+- Order lifecycle: `RESERVED → PAID → COLLECTED`, or `RESERVED/PAID → CANCELLED` (stock is given back, a sold-out basket becomes available again).
+- Collect needs a `PAID` order and the right code (wrong code → **400**, expired code → **409**).
+- A cancelled basket cannot be edited. A basket with active orders cannot be cancelled. A basket that was ever ordered cannot be deleted (kept for history) → **409**, cancel it instead.
+
+### Errors (Problem Details, RFC 9457)
+
+Every error is `application/problem+json`:
+
+```json
+{
+  "type": "/problems/validation",
+  "title": "Validation failed",
+  "status": 400,
+  "detail": "One or more fields are invalid",
+  "instance": "/api/surprise-baskets",
+  "errors": { "name": "name is required", "price": "price must be at least 0.50 TND" }
+}
+```
+
+## API documentation (Swagger)
+
+The docs are served under the service prefix, so the Gateway route `/api/surprise-baskets/**` also exposes them:
+
+| | Direct | Through the Gateway |
 | --- | --- | --- |
-| `DB_URL` | `jdbc:postgresql://127.0.0.1:5546/surprise_basket_db` | Spring JDBC URL |
-| `DB_USERNAME` | `surprise_basket` | Database user for Spring and Compose |
-| `DB_PASSWORD` | `surprise_local_dev` | Public local-development password |
-| `DB_PORT` | `5546` | Compose host port |
-| `SERVER_PORT` | `8086` | HTTP port |
-| `TEST_DB_URL` | `jdbc:postgresql://127.0.0.1:5546/surprise_basket_test_db` | Integration-test database |
+| Swagger UI | http://localhost:8086/api/surprise-baskets/swagger-ui.html | `http://<gateway>/api/surprise-baskets/swagger-ui.html` |
+| OpenAPI JSON | http://localhost:8086/api/surprise-baskets/v3/api-docs | `http://<gateway>/api/surprise-baskets/v3/api-docs` |
 
-The password above is only a development default. Set environment variables for real deployments. `.env.example` is a reference; `.env` is ignored by Git. Compose reads `.env`, but Spring Boot does not automatically read it. Export matching values in the terminal running Maven. For example, in PowerShell:
+`server.forward-headers-strategy=framework` makes Swagger use the Gateway URL for "Try it out". To call a secured endpoint: get a Keycloak access token, click **Authorize**, paste the token (without `Bearer `), then **Try it out**. The JWT itself is validated by the Gateway.
+
+## Run locally
+
+1. Start the database (Docker Desktop running):
+
+   ```powershell
+   docker compose up -d --wait postgres
+   ```
+
+   It listens on `127.0.0.1:5546`; it does not touch another PostgreSQL on 5432.
+
+2. Start Eureka (`Backend/eureka`): `.\mvnw.cmd spring-boot:run`
+
+3. Start the service:
+
+   ```powershell
+   $env:EUREKA_ENABLED="true"; .\mvnw.cmd spring-boot:run
+   ```
+
+4. Check: http://localhost:8761 shows `SURPRISE`, and
+
+   ```powershell
+   curl.exe -i http://localhost:8086/api/surprise-baskets/hello
+   ```
+
+### Run in Docker
 
 ```powershell
-$env:DB_USERNAME = "surprise_basket"
-$env:DB_PASSWORD = "your-local-password"
+docker compose up -d --build
 ```
 
-If port 5546 is occupied, set `DB_PORT` to a free port and change `DB_URL` and `TEST_DB_URL` to match. Existing initialized volumes retain their original credentials; environment changes do not reset database users.
+Builds the image (multi-stage `Dockerfile`) and starts the service after the database is healthy. Inside Docker the JDBC URL uses the container name `postgres`, not `localhost`, because each container has its own `localhost`. Set `EUREKA_ENABLED=true` and `EUREKA_SERVER_URL` to register with the team Eureka.
 
-An existing or native PostgreSQL installation can also be used: create a dedicated `surprise_basket_db` owned by the configured database user and set `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD` appropriately. The application does not start Docker automatically.
+### Connect to the team Eureka (another PC on the same Wi-Fi)
 
-## Run the service
-
-```sh
-mvn spring-boot:run
+```powershell
+$env:EUREKA_ENABLED="true"
+$env:EUREKA_SERVER_URL="http://<eureka-pc-ip>:8761/eureka/"
+$env:SERVICE_IP="<this-pc-ip>"
+$env:SERVER_ADDRESS="0.0.0.0"
+.\mvnw.cmd spring-boot:run
 ```
 
-The existing Maven wrapper is also available: `./mvnw` on macOS/Linux or `.\mvnw.cmd` on Windows. To build an executable JAR without running database integration tests:
+Windows Firewall must allow inbound TCP 8086 so the Gateway can reach the service.
 
-```sh
-mvn clean package
-java -jar target/Surprise-0.0.1-SNAPSHOT.jar
+## Configuration
+
+| Variable | Default |
+| --- | --- |
+| `DB_URL` | `jdbc:postgresql://127.0.0.1:5546/surprise_basket_db` |
+| `DB_USERNAME` / `DB_PASSWORD` | `surprise_basket` / `surprise_local_dev` (local development only) |
+| `SERVER_PORT` | `8086` |
+| `EUREKA_ENABLED` | `false` (service runs alone) |
+| `EUREKA_SERVER_URL` | `http://127.0.0.1:8761/eureka/` |
+| `SERVICE_IP` | `127.0.0.1` (IP registered in Eureka) |
+| `PICKUP_CODE_VALIDITY_HOURS` | `24` |
+| `TEST_DB_URL` | `jdbc:postgresql://127.0.0.1:5546/surprise_basket_test_db` |
+
+## Tests
+
+```powershell
+.\mvnw.cmd test      # unit + controller tests, no database needed
+.\mvnw.cmd verify    # + PostgreSQL integration tests (needs surprise_basket_test_db)
 ```
 
-PostgreSQL must be running. Flyway creates the schema on first startup and Hibernate validates the mappings on every startup.
+Create the test database once: `docker compose exec postgres sh -c 'createdb -U "$POSTGRES_USER" surprise_basket_test_db'`.
 
-## Test with Swagger UI
+- `BasketOrderServiceTests`: stock, sold out, overselling, pay/collect, wrong code, cancel.
+- `BasketOrderControllerTests`: 400 with field errors, 404, 409, bad UUID, all as Problem Details.
+- `SurpriseFlowIT`: full scenario over HTTP (publish → order → pay → collect) and basket CRUD.
+- `SurprisePersistenceIT`: migrations, relationships, unique constraints, Actuator.
 
-1. Start PostgreSQL and the application using the commands above.
-2. Open `http://localhost:8086/swagger-ui/index.html` in Chrome or another browser.
-3. Expand `surprise-basket-controller` if it is collapsed.
-4. Click the green `GET /api/surprise-baskets/hello` row.
-5. Click **Try it out**, then **Execute**. This request needs no parameters or login.
-6. Under **Server response**, confirm **Code: 200** and the exact response body `hello im surprise busket`.
-
-The OpenAPI JSON is available at `http://localhost:8086/v3/api-docs`. Swagger UI is provided by springdoc-openapi 3.2.0, compatible with this repository's Spring Boot 4.1.2.
-
-## Test Hello with curl
-
-```sh
-curl -i http://localhost:8086/api/surprise-baskets/hello
-```
-
-Use `curl.exe` in Windows PowerShell if `curl` is an alias. Expected: HTTP 200, `Content-Type: text/plain`, and the exact body below, without an added newline:
-
-```text
-hello im surprise busket
-```
-
-## Database model and verification
-
-- `surprise_baskets`: UUID ID, external `offer_id`, name, `NUMERIC(12,2)` price, status.
-- `basket_orders`: UUID ID, external `buyer_user_id`, quantity, `NUMERIC(12,2)` total price, status, required basket FK.
-- `pickup_codes`: UUID ID, unique code, expiry, nullable redemption time, required unique order FK.
-- `basket_descriptions`: UUID ID, category, description, optional allergen information, required basket FK.
-- `payment_simulations`: UUID ID, `NUMERIC(12,2)` amount in TND, status, nullable processing time, required unique order FK.
-
-A basket has many orders and description entries; an order has zero or one pickup code and zero or one payment simulation. Only `basket_id` and `order_id` have foreign keys, both inside this service's database. External UUIDs have no cross-service foreign keys. IDs are generated by JPA. Relationships are lazy, with no automatic cascading deletes. When saving relationships, set the owning side (`BasketOrder.surpriseBasket`, `BasketDescription.surpriseBasket`, `PickupCode.basketOrder` or `PaymentSimulation.basketOrder`); reload entities to refresh inverse collections.
-
-```sh
-docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "\dt"'
-docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "\d basket_orders"'
-docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "\d pickup_codes"'
-```
-
-Exactly five business tables are created. Flyway also creates its required `flyway_schema_history` metadata table; there are no other application tables.
-
-## Scope relative to the class diagram
-
-`BasketDescription` and `PaymentSimulation` are now mapped to the existing basket and order entities. A description always belongs to a basket, and a payment simulation always belongs to exactly one order. `processedAt` may be null while the simulation is pending. There is no payment provider, payment execution, or new REST endpoint; Swagger still exposes Hello only.
-
-The existing `SurpriseBasket` class represents the diagram's `BasketListing`. This addition keeps the original names and fields (`name`, `price`, `buyerUserId`, plain `code`, String statuses). Renaming these, introducing enums, adding `donorPartnerId`/`offerReservationId`, and hashing pickup codes have not been implemented as part of adding the missing entities. The diagram's minimum of one description per published basket remains a rule for future publishing logic; the persistence model permits an unpublished basket with no descriptions. Deletes do not cascade.
-
-V2 adds the two new tables without changing V1 or deleting existing data. It is applied automatically at the next application start.
-
-## Automated tests
-
-The Hello MVC test needs no database or Docker:
-
-```sh
-mvn test
-```
-
-For full PostgreSQL integration tests, start the database, then create a separate test database once:
-
-```sh
-docker compose exec postgres sh -c 'createdb -U "$POSTGRES_USER" surprise_basket_test_db'
-mvn clean verify
-```
-
-`verify` runs six tests: the Hello MVC test plus five integration tests covering live HTTP and all migrated tables, basket/order/pickup persistence, description/payment persistence and optional relations, and rejection of duplicate pickup codes or payment simulations for one order. Integration tests use the `integration` profile, a separate test database, a random HTTP port, and transaction rollback. Do not point `TEST_DB_URL` at a database containing important data.
-
-## Folder structure
-
-```text
-Backend/microservices/surprise/
-|-- pom.xml
-|-- mvnw / mvnw.cmd / .mvn/wrapper/
-|-- compose.yaml
-|-- .env.example
-|-- README.md
-|-- VERIFICATION.md
-|-- src/main/java/foodrescuetn4das_i2/surprise/
-|   |-- SurpriseApplication.java
-|   |-- controllers/SurpriseBasketController.java
-|   |-- entity/{SurpriseBasket,BasketOrder,PickupCode,BasketDescription,PaymentSimulation}.java
-|   |-- repository/{SurpriseBasket,BasketOrder,PickupCode,BasketDescription,PaymentSimulation}Repository.java
-|   `-- service/.gitkeep
-|-- src/main/resources/
-|   |-- application.properties
-|   `-- db/migration/
-|       |-- V1__create_surprise_basket_tables.sql
-|       `-- V2__add_basket_descriptions_and_payment_simulations.sql
-|-- src/test/java/foodrescuetn4das_i2/surprise/
-|   |-- SurpriseApplicationTests.java
-|   `-- SurprisePersistenceIT.java
-`-- src/test/resources/application-integration.properties
-```
-
-The service directory is reserved for later business logic; Hello does not need a service class. The application entry point is unchanged. Other students' services are unchanged.
-
-Stop this database without deleting its data:
-
-```sh
-docker compose down
-```
-
-See `VERIFICATION.md` for the checks actually executed in the implementation environment.
+The Eureka/Actuator workshop is described in [WORKSHOP.md](WORKSHOP.md).
