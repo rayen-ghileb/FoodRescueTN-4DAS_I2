@@ -1,28 +1,45 @@
 package esprit.tn.donationofferservice.model;
 
-import lombok.*;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.Version;
+import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 @Document(collection = "donation_offers")
-@Data @NoArgsConstructor @AllArgsConstructor @Builder
+@Getter
+@Setter
+@NoArgsConstructor
 public class DonationOffer {
-    @Id
-    @Builder.Default
-    private UUID id = UUID.randomUUID();
-    private UUID donorPartnerId;
-    private LocalDateTime pickupWindowStart;
-    private LocalDateTime pickupWindowEnd;
-    private OfferStatus status;
-    @Builder.Default
-    private LocalDateTime createdAt = LocalDateTime.now();
 
-    private List<FoodItem> foodItems = new ArrayList<>();   // 1..*
-    private PickupLocation pickupLocation;                  // 1
-    private List<OfferPhoto> photos = new ArrayList<>();    // 0..*
+    @Id
+    private String id;
+
+    @Indexed
+    private String donorPartnerId;
+
+    private Instant pickupWindowStart;
+    private Instant pickupWindowEnd;
+
+    @Indexed
+    private OfferStatus status;
+
+    @CreatedDate
+    private Instant createdAt;
+
+    @Version
+    private Long version;
+
+    private List<FoodItem> items = new ArrayList<>();
+
+    private PickupLocation pickupLocation;
+
+    private List<OfferPhoto> photos = new ArrayList<>();
 }

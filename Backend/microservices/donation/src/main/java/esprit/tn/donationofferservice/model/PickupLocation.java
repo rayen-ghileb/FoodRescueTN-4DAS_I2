@@ -1,12 +1,14 @@
 package esprit.tn.donationofferservice.model;
 
-import lombok.*;
-import java.util.UUID;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
-@Data @NoArgsConstructor @AllArgsConstructor @Builder
+@Getter
+@Setter
+@NoArgsConstructor
 public class PickupLocation {
-    @Builder.Default
-    private UUID id = UUID.randomUUID();
+    private String id;
     private String address;
     private Double latitude;
     private Double longitude;
