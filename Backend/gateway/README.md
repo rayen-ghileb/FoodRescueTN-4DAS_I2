@@ -50,4 +50,13 @@ $env:SERVICE_IP="<this-pc-ip>"
 .\mvnw.cmd spring-boot:run
 ```
 
+## Docker and monitoring
+
+```powershell
+docker build -t foodrescue/gateway:0.0.1 .
+docker run -p 8080:8080 -e EUREKA_SERVER_URL=http://host.docker.internal:8761/eureka/ foodrescue/gateway:0.0.1
+```
+
+Metrics for Prometheus: `/actuator/prometheus`. All ports and tools: [TOOLS_AND_PORTS.md](../TOOLS_AND_PORTS.md).
+
 Keycloak JWT validation (401 without a token, 403 with the wrong role) is still to be added here.

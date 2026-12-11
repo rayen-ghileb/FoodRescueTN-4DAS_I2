@@ -93,6 +93,10 @@ The docs are served under the service prefix, so the Gateway route `/api/surpris
 
 `server.forward-headers-strategy=framework` makes Swagger use the Gateway URL for "Try it out". To call a secured endpoint: get a Keycloak access token, click **Authorize**, paste the token (without `Bearer `), then **Try it out**. The JWT itself is validated by the Gateway.
 
+## Monitoring
+
+Metrics are exposed for Prometheus at http://localhost:8086/actuator/prometheus (tagged `application=Surprise`, with latency histograms). Prometheus and Grafana run from `Backend/monitoring`; see [TOOLS_AND_PORTS.md](../../TOOLS_AND_PORTS.md) for all ports, URLs and logins.
+
 ## Run locally
 
 1. Start the database (Docker Desktop running):

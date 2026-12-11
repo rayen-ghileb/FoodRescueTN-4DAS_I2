@@ -1,0 +1,24 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # Surprise Basket service: 8086 (IntelliJ or Docker), 8087 for a second instance.
+  - job_name: surprise-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["host.docker.internal:8086", "host.docker.internal:8087"]
+        labels:
+          service: surprise
+
+  # API Gateway (8080 by default; 8090 when 8080 is taken on the machine).
+  - job_name: gateway
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["host.docker.internal:8080", "host.docker.internal:8090"]
+        labels:
+          service: gateway
