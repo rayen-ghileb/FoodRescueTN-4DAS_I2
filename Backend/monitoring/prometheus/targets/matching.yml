@@ -1,0 +1,4 @@
+- targets:
+    - host.docker.internal:8082
+  labels:
+    service: matching-pickup-service
