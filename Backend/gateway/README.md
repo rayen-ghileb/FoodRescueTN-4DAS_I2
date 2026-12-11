@@ -4,7 +4,7 @@ Spring Cloud Gateway (WebFlux) registered in Eureka. Every client call enters he
 
 | | |
 | --- | --- |
-| Port | `8080` (`GATEWAY_PORT`) |
+| Port | `8090` (`GATEWAY_PORT`) |
 | Eureka | `EUREKA_SERVER_URL`, default `http://127.0.0.1:8761/eureka/` |
 | Routes | `GET /actuator/gateway/routes` |
 
@@ -27,8 +27,8 @@ Add one route per microservice in `src/main/resources/application.yml`:
 
 The Surprise service serves its Swagger UI and OpenAPI JSON under its own prefix, so the same route exposes them:
 
-- Swagger UI: `http://<gateway>:8080/api/surprise-baskets/swagger-ui.html`
-- OpenAPI JSON: `http://<gateway>:8080/api/surprise-baskets/v3/api-docs`
+- Swagger UI: `http://<gateway>:8090/api/surprise-baskets/swagger-ui.html`
+- OpenAPI JSON: `http://<gateway>:8090/api/surprise-baskets/v3/api-docs`
 
 `trusted-proxies` makes the Gateway add `X-Forwarded-*` headers for requests from local/private networks. The services use them (`server.forward-headers-strategy=framework`), so Swagger "Try it out" and `Location` headers point to the Gateway, not to the service port.
 
@@ -40,7 +40,7 @@ Start Eureka first, then:
 .\mvnw.cmd spring-boot:run
 ```
 
-If port 8080 is busy: `$env:GATEWAY_PORT="8090"; .\mvnw.cmd spring-boot:run`
+If port 8090 is busy, choose another one: `$env:GATEWAY_PORT="8091"; .\mvnw.cmd spring-boot:run`
 
 On a shared network, register with the team Eureka:
 
@@ -54,7 +54,7 @@ $env:SERVICE_IP="<this-pc-ip>"
 
 ```powershell
 docker build -t foodrescue/gateway:0.0.1 .
-docker run -p 8080:8080 -e EUREKA_SERVER_URL=http://host.docker.internal:8761/eureka/ foodrescue/gateway:0.0.1
+docker run -p 8090:8090 -e EUREKA_SERVER_URL=http://host.docker.internal:8761/eureka/ foodrescue/gateway:0.0.1
 ```
 
 Metrics for Prometheus: `/actuator/prometheus`. All ports and tools: [TOOLS_AND_PORTS.md](../TOOLS_AND_PORTS.md).

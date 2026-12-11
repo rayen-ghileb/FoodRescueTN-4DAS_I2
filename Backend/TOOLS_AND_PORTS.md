@@ -13,16 +13,16 @@ Everything below runs on `localhost` during development. From another PC on the 
 | **Surprise metrics** (for Prometheus) | `8086` | http://localhost:8086/actuator/prometheus | – | comes with the Surprise service |
 | **PostgreSQL** `surprise_basket_db` | `5546` | – (use psql / IntelliJ Database tool) | `surprise_basket` / `surprise_local_dev` | `pg_ctl` or `microservices/surprise/compose.yaml` |
 | **Eureka dashboard** | `8761` | http://localhost:8761 | – | `eureka` (IntelliJ `EurekaApplication`) |
-| **API Gateway** | `8080` (`8090` if 8080 is busy) | http://localhost:8080/api/surprise-baskets/hello | – | `gateway` (IntelliJ `GatewayApplication`) |
-| **Swagger through the Gateway** | `8080` | http://localhost:8080/api/surprise-baskets/swagger-ui.html | – | Gateway + Surprise |
-| **Gateway routes** | `8080` | http://localhost:8080/actuator/gateway/routes | – | Gateway |
+| **API Gateway** | `8090` | http://localhost:8090/api/surprise-baskets/hello | – | `gateway` (IntelliJ `GatewayApplication`) |
+| **Swagger through the Gateway** | `8090` | http://localhost:8090/api/surprise-baskets/swagger-ui.html | – | Gateway + Surprise |
+| **Gateway routes** | `8090` | http://localhost:8090/actuator/gateway/routes | – | Gateway |
 | **Prometheus** | `9090` | http://localhost:9090 | – | `monitoring/docker-compose.yml` |
 | **Prometheus targets** | `9090` | http://localhost:9090/targets | – | `monitoring/docker-compose.yml` |
 | **Grafana** | `3000` | http://localhost:3000 | `admin` / `admin` (local default) | `monitoring/docker-compose.yml` |
 
 All credentials above are local development defaults. Change them with environment variables (`DB_PASSWORD`, `GRAFANA_ADMIN_PASSWORD`) on any shared machine.
 
-On this team's laptops port `8080` may already be used (for example by an Oracle database listener). Start the Gateway with `GATEWAY_PORT=8090` and use `8090` in the URLs above.
+The Gateway uses `8090` by default because port `8080` is often already used on the team's laptops (for example by an Oracle database listener). Override it with `GATEWAY_PORT` if needed.
 
 ## Start order
 
@@ -48,7 +48,7 @@ Stop monitoring with `docker compose down` (data is kept in volumes; `docker com
 | Image | Build | Run |
 | --- | --- | --- |
 | `foodrescue/surprise-service:0.0.1` | `docker build -t foodrescue/surprise-service:0.0.1 Backend/microservices/surprise` | `cd Backend/microservices/surprise; docker compose up -d --build` (service + its PostgreSQL) |
-| `foodrescue/gateway:0.0.1` | `docker build -t foodrescue/gateway:0.0.1 Backend/gateway` | `docker run -p 8080:8080 -e EUREKA_SERVER_URL=http://host.docker.internal:8761/eureka/ foodrescue/gateway:0.0.1` |
+| `foodrescue/gateway:0.0.1` | `docker build -t foodrescue/gateway:0.0.1 Backend/gateway` | `docker run -p 8090:8090 -e EUREKA_SERVER_URL=http://host.docker.internal:8761/eureka/ foodrescue/gateway:0.0.1` |
 | `prom/prometheus:v3.5.0` | pulled | `Backend/monitoring/docker-compose.yml` |
 | `grafana/grafana:12.1.0` | pulled | `Backend/monitoring/docker-compose.yml` |
 
@@ -59,7 +59,7 @@ Both service images are multi-stage: Maven builds the jar, then only a Java 17 J
 ```text
 Surprise :8086 ─┐
                 ├──/actuator/prometheus──►  Prometheus :9090  ──►  Grafana :3000
-Gateway  :8080 ─┘      (every 15 s)        (stores metrics)       (dashboards)
+Gateway  :8090 ─┘      (every 15 s)        (stores metrics)       (dashboards)
 ```
 
 - Each Spring Boot service exposes its metrics in Prometheus format at `/actuator/prometheus` (Micrometer + `micrometer-registry-prometheus`). Every metric is tagged with `application=<service name>`.

@@ -12,5 +12,5 @@ WORKDIR /app
 RUN useradd --system --uid 1001 gateway
 COPY --from=build /app/target/gateway-0.0.1-SNAPSHOT.jar app.jar
 USER gateway
-EXPOSE 8080
+EXPOSE 8090
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]
