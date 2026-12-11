@@ -1,0 +1,178 @@
+{
+  "Timestamp": "2026-12-11T15:54:54.2375132+01:00",
+  "Total": 30,
+  "Successful": 30,
+  "Failed": 0,
+  "ExpectedInstances": 3,
+  "Cyclic": true,
+  "Balanced": true,
+  "Distribution": [
+    {
+      "Instance": "matching-8082",
+      "Count": 10,
+      "Percent": 33.33
+    },
+    {
+      "Instance": "matching-8182",
+      "Count": 10,
+      "Percent": 33.33
+    },
+    {
+      "Instance": "matching-8282",
+      "Count": 10,
+      "Percent": 33.33
+    }
+  ],
+  "Sequence": [
+    {
+      "Request": 1,
+      "Status": 200,
+      "Instance": "matching-8082"
+    },
+    {
+      "Request": 2,
+      "Status": 200,
+      "Instance": "matching-8182"
+    },
+    {
+      "Request": 3,
+      "Status": 200,
+      "Instance": "matching-8282"
+    },
+    {
+      "Request": 4,
+      "Status": 200,
+      "Instance": "matching-8082"
+    },
+    {
+      "Request": 5,
+      "Status": 200,
+      "Instance": "matching-8182"
+    },
+    {
+      "Request": 6,
+      "Status": 200,
+      "Instance": "matching-8282"
+    },
+    {
+      "Request": 7,
+      "Status": 200,
+      "Instance": "matching-8082"
+    },
+    {
+      "Request": 8,
+      "Status": 200,
+      "Instance": "matching-8182"
+    },
+    {
+      "Request": 9,
+      "Status": 200,
+      "Instance": "matching-8282"
+    },
+    {
+      "Request": 10,
+      "Status": 200,
+      "Instance": "matching-8082"
+    },
+    {
+      "Request": 11,
+      "Status": 200,
+      "Instance": "matching-8182"
+    },
+    {
+      "Request": 12,
+      "Status": 200,
+      "Instance": "matching-8282"
+    },
+    {
+      "Request": 13,
+      "Status": 200,
+      "Instance": "matching-8082"
+    },
+    {
+      "Request": 14,
+      "Status": 200,
+      "Instance": "matching-8182"
+    },
+    {
+      "Request": 15,
+      "Status": 200,
+      "Instance": "matching-8282"
+    },
+    {
+      "Request": 16,
+      "Status": 200,
+      "Instance": "matching-8082"
+    },
+    {
+      "Request": 17,
+      "Status": 200,
+      "Instance": "matching-8182"
+    },
+    {
+      "Request": 18,
+      "Status": 200,
+      "Instance": "matching-8282"
+    },
+    {
+      "Request": 19,
+      "Status": 200,
+      "Instance": "matching-8082"
+    },
+    {
+      "Request": 20,
+      "Status": 200,
+      "Instance": "matching-8182"
+    },
+    {
+      "Request": 21,
+      "Status": 200,
+      "Instance": "matching-8282"
+    },
+    {
+      "Request": 22,
+      "Status": 200,
+      "Instance": "matching-8082"
+    },
+    {
+      "Request": 23,
+      "Status": 200,
+      "Instance": "matching-8182"
+    },
+    {
+      "Request": 24,
+      "Status": 200,
+      "Instance": "matching-8282"
+    },
+    {
+      "Request": 25,
+      "Status": 200,
+      "Instance": "matching-8082"
+    },
+    {
+      "Request": 26,
+      "Status": 200,
+      "Instance": "matching-8182"
+    },
+    {
+      "Request": 27,
+      "Status": 200,
+      "Instance": "matching-8282"
+    },
+    {
+      "Request": 28,
+      "Status": 200,
+      "Instance": "matching-8082"
+    },
+    {
+      "Request": 29,
+      "Status": 200,
+      "Instance": "matching-8182"
+    },
+    {
+      "Request": 30,
+      "Status": 200,
+      "Instance": "matching-8282"
+    }
+  ]
+}

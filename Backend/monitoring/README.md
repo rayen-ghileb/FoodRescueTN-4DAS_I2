@@ -48,3 +48,18 @@ If a port is occupied, change `GRAFANA_PORT` or `PROMETHEUS_PORT` in `.env`. Do 
 Stop without removing data: `docker compose down`. The named volumes preserve monitoring data and Grafana credentials; changing `.env` does not reset an existing Grafana admin account.
 
 This configuration is for a private development environment, not a production deployment. Grafana and Prometheus host ports bind to loopback only. No alerting or external access is configured.
+
+## Shared Gateway and replica demo
+
+The existing dashboard now includes Gateway 8090 and Matching 8082, 8182 and 8282. It keeps its original UID and panels, adds per-instance totals and latency, HTTP status classes, and a percentage panel for successful Matching hello requests. Counts since service start include direct calls and readiness checks as well as Gateway traffic; they are not the isolated 30-request test counts. Rates need at least two scrapes, and quiet windows may show NaN instead of a meaningful percentage.
+
+From the repository root:
+
+```powershell
+.\Backend\gateway\scripts\Start-Monitoring.ps1
+.\Backend\gateway\scripts\Test-Monitoring.ps1
+```
+
+All four targets were verified UP on 11 December 2026. The Docker Prometheus container reached the local loopback Gateway through `host.docker.internal` on this Docker Desktop installation; verify again on another machine. Grafana loaded all 12 provisioned panels and its datasource health returned OK. Gateway has no database pool, so three HikariCP series are expected for the three Matching replicas. Team metrics require each teammate to configure their own reachable target and security.
+
+The demo does not create new monitoring containers or volumes. See [Gateway README](../gateway/README.md) and [test report](../../GATEWAY_REPORT.md).

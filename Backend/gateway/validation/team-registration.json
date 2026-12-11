@@ -1,0 +1,30 @@
+[
+  {
+    "app": "GATEWAY",
+    "instanceId": "gateway:192.168.1.134:8090",
+    "ipAddr": "192.168.1.134",
+    "port": 8090,
+    "status": "UP"
+  },
+  {
+    "app": "MATCHING-PICKUP-SERVICE",
+    "instanceId": "matching-pickup-service:192.168.1.134:8282",
+    "ipAddr": "192.168.1.134",
+    "port": 8282,
+    "status": "UP"
+  },
+  {
+    "app": "MATCHING-PICKUP-SERVICE",
+    "instanceId": "matching-pickup-service:192.168.1.134:8082",
+    "ipAddr": "192.168.1.134",
+    "port": 8082,
+    "status": "UP"
+  },
+  {
+    "app": "MATCHING-PICKUP-SERVICE",
+    "instanceId": "matching-pickup-service:192.168.1.134:8182",
+    "ipAddr": "192.168.1.134",
+    "port": 8182,
+    "status": "UP"
+  }
+]

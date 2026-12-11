@@ -1,0 +1,56 @@
+[
+  {
+    "App": "GATEWAY",
+    "IP": "192.168.1.134",
+    "Port": 8090,
+    "Status": "UP"
+  },
+  {
+    "App": "IMPACT",
+    "IP": "192.168.106.1",
+    "Port": 8082,
+    "Status": "UP"
+  },
+  {
+    "App": "DONATION-OFFER-SERVICE",
+    "IP": "192.168.1.228",
+    "Port": 8761,
+    "Status": "UP"
+  },
+  {
+    "App": "VOLUNTEER",
+    "IP": "192.168.146.1",
+    "Port": 8456,
+    "Status": "UP"
+  },
+  {
+    "App": "PARTNER-SERVICE",
+    "IP": "192.168.64.1",
+    "Port": 8083,
+    "Status": "UP"
+  },
+  {
+    "App": "USER-SERVICE",
+    "IP": "192.168.106.1",
+    "Port": 8081,
+    "Status": "UP"
+  },
+  {
+    "App": "MATCHING-PICKUP-SERVICE",
+    "IP": "192.168.1.134",
+    "Port": 8282,
+    "Status": "UP"
+  },
+  {
+    "App": "MATCHING-PICKUP-SERVICE",
+    "IP": "192.168.1.134",
+    "Port": 8082,
+    "Status": "UP"
+  },
+  {
+    "App": "MATCHING-PICKUP-SERVICE",
+    "IP": "192.168.1.134",
+    "Port": 8182,
+    "Status": "UP"
+  }
+]

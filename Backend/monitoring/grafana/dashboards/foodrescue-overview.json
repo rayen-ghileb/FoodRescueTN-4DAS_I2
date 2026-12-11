@@ -2,7 +2,7 @@
   "uid": "foodrescue-overview",
   "title": "FoodRescue TN - Service Overview",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "editable": false,
   "tags": [
     "foodrescue",
@@ -60,7 +60,7 @@
         {
           "refId": "A",
           "expr": "up{job=\"foodrescue\",service=~\"$service\"}",
-          "legendFormat": "{{service}} \u00b7 {{instance}}",
+          "legendFormat": "{{service}} · {{instance}}",
           "datasource": {
             "type": "prometheus",
             "uid": "foodrescue-prometheus"
@@ -133,8 +133,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (service) (rate(http_server_requests_seconds_count{job=\"foodrescue\",service=~\"$service\",uri!~\"/actuator.*\"}[1m]))",
-          "legendFormat": "{{service}}",
+          "expr": "sum by (service, instance) (rate(http_server_requests_seconds_count{job=\"foodrescue\",service=~\"$service\",uri!~\"/actuator.*\"}[1m]))",
+          "legendFormat": "{{service}} / {{instance}}",
           "datasource": {
             "type": "prometheus",
             "uid": "foodrescue-prometheus"
@@ -178,8 +178,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (service) (rate(http_server_requests_seconds_count{job=\"foodrescue\",service=~\"$service\",status=~\"5..\",uri!~\"/actuator.*\"}[1m]))",
-          "legendFormat": "{{service}}",
+          "expr": "sum by (service, instance) (rate(http_server_requests_seconds_count{job=\"foodrescue\",service=~\"$service\",status=~\"5..\",uri!~\"/actuator.*\"}[1m]))",
+          "legendFormat": "{{service}} / {{instance}}",
           "datasource": {
             "type": "prometheus",
             "uid": "foodrescue-prometheus"
@@ -223,8 +223,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (service, le) (rate(http_server_requests_seconds_bucket{job=\"foodrescue\",service=~\"$service\",uri!~\"/actuator.*\"}[1m])))",
-          "legendFormat": "{{service}}",
+          "expr": "histogram_quantile(0.95, sum by (service, instance, le) (rate(http_server_requests_seconds_bucket{job=\"foodrescue\",service=~\"$service\",uri!~\"/actuator.*\"}[1m])))",
+          "legendFormat": "{{service}} / {{instance}}",
           "datasource": {
             "type": "prometheus",
             "uid": "foodrescue-prometheus"
@@ -269,7 +269,7 @@
         {
           "refId": "A",
           "expr": "sum by (service, instance) (jvm_memory_used_bytes{job=\"foodrescue\",service=~\"$service\",area=\"heap\"})",
-          "legendFormat": "{{service}} \u00b7 {{instance}}",
+          "legendFormat": "{{service}} · {{instance}}",
           "datasource": {
             "type": "prometheus",
             "uid": "foodrescue-prometheus"
@@ -314,7 +314,7 @@
         {
           "refId": "A",
           "expr": "process_cpu_usage{job=\"foodrescue\",service=~\"$service\"}",
-          "legendFormat": "{{service}} \u00b7 {{instance}}",
+          "legendFormat": "{{service}} · {{instance}}",
           "datasource": {
             "type": "prometheus",
             "uid": "foodrescue-prometheus"
@@ -359,7 +359,7 @@
         {
           "refId": "A",
           "expr": "jvm_threads_live_threads{job=\"foodrescue\",service=~\"$service\"}",
-          "legendFormat": "{{service}} \u00b7 {{instance}}",
+          "legendFormat": "{{service}} · {{instance}}",
           "datasource": {
             "type": "prometheus",
             "uid": "foodrescue-prometheus"
@@ -404,7 +404,7 @@
         {
           "refId": "A",
           "expr": "sum by (service, instance) (hikaricp_connections_active{job=\"foodrescue\",service=~\"$service\"})",
-          "legendFormat": "{{service}} \u00b7 {{instance}}",
+          "legendFormat": "{{service}} · {{instance}}",
           "datasource": {
             "type": "prometheus",
             "uid": "foodrescue-prometheus"
@@ -416,6 +416,182 @@
       "fieldConfig": {
         "defaults": {
           "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "title": "Total HTTP requests since service start",
+      "type": "stat",
+      "datasource": {
+        "uid": "foodrescue-prometheus",
+        "type": "prometheus"
+      },
+      "gridPos": {
+        "h": 6,
+        "x": 0,
+        "y": 32,
+        "w": 12
+      },
+      "targets": [
+        {
+          "range": false,
+          "legendFormat": "{{service}} / {{instance}}",
+          "instant": true,
+          "refId": "A",
+          "expr": "sum by (service, instance) (http_server_requests_seconds_count{job=\"foodrescue\",service=~\"$service\",uri!~\"/actuator.*\"})"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "textMode": "auto"
+      }
+    },
+    {
+      "id": 10,
+      "title": "Matching hello distribution (recent traffic %)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "foodrescue-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * sum by (instance) (rate(http_server_requests_seconds_count{job=\"foodrescue\",service=\"matching-pickup-service\",uri=\"/api/matching/hello\",status=\"200\"}[2m])) / scalar(sum(rate(http_server_requests_seconds_count{job=\"foodrescue\",service=\"matching-pickup-service\",uri=\"/api/matching/hello\",status=\"200\"}[2m])))",
+          "legendFormat": "{{service}} / {{instance}} {{status_class}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "foodrescue-prometheus"
+          },
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 11,
+      "title": "HTTP responses by status class",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "foodrescue-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (service, instance, status_class) (label_replace(rate(http_server_requests_seconds_count{job=\"foodrescue\",service=~\"$service\",status=~\"[245]..\",uri!~\"/actuator.*\"}[1m]), \"status_class\", \"$1xx\", \"status\", \"([245])..\"))",
+          "legendFormat": "{{service}} / {{instance}} {{status_class}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "foodrescue-prometheus"
+          },
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 12,
+      "title": "Average request latency",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "foodrescue-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (service, instance) (rate(http_server_requests_seconds_sum{job=\"foodrescue\",service=~\"$service\",uri!~\"/actuator.*\"}[1m])) / sum by (service, instance) (rate(http_server_requests_seconds_count{job=\"foodrescue\",service=~\"$service\",uri!~\"/actuator.*\"}[1m]))",
+          "legendFormat": "{{service}} / {{instance}} {{status_class}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "foodrescue-prometheus"
+          },
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
         },
         "overrides": []
       },

@@ -1,0 +1,17 @@
+[
+  {
+    "Path": "/api/offers",
+    "Status": 404,
+    "IsEurekaDashboard": false
+  },
+  {
+    "Path": "/v3/api-docs",
+    "Status": 404,
+    "IsEurekaDashboard": false
+  },
+  {
+    "Path": "/",
+    "Status": 200,
+    "IsEurekaDashboard": true
+  }
+]

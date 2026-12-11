@@ -1,108 +1,150 @@
-# FoodRescue TN — Matching & Pickup Microservice
+# FoodRescue TN — Matching & Pickup microservice
 
-Spring Boot 4.1.2 · Java 17 · Spring Data JPA · PostgreSQL · Port **8082**
+Standalone implementation for the Matching & Pickup teammate. **Uses Spring Boot 4.1.2, Java 17, PostgreSQL/PostGIS, Spring Data JPA, Swagger UI (springdoc 3.2.0)**. Package: `foodrescuetn4das_i2.matching`.
 
-This module is integrated into the team repository at `Backend/microservices/matching`.
-The entry point is `foodrescuetn4das_i2.matching.MatchingApplication`.
+## Implemented in this package
 
-## Before running
+- Manual match creation, retrieval and cancellation before scheduling, with positive-quantity validation.
+- Pickup scheduling (one pickup per match; future date required).
+- Driver assignment, active assignment conflict checking, cancellation and reassignment.
+- State machine: `SCHEDULED → ASSIGNED → IN_TRANSIT → DELIVERED`, or cancellation where permitted.
+- Full pickup status history (who, old status, new status, date).
+- Pickup listing, optionally filtered by actively assigned driver.
+- Local-only association candidates and proximity matching using **PostGIS `ST_DistanceSphere`** (straight-line metres).
+- Transactional **outbox records**, not yet RabbitMQ publication.
+- OpenAPI JSON and **Swagger UI** for interactive testing.
+- H2 automated tests for standalone lifecycle, invalid transitions and reassignment.
 
-1. Start your existing local PostgreSQL server and create the database `matching_db`. Alternatively, use the optional Docker Compose setup below.
-2. Optionally enable PostGIS in `matching_db` using `CREATE EXTENSION IF NOT EXISTS postgis;` if your local PostgreSQL installation provides PostGIS. This first version does **not** yet store geometry or perform distance-based matching.
-3. Set environment variable `DB_PASSWORD` to your PostgreSQL password (IntelliJ > Run > Edit Configurations > Environment variables). Never commit a real password.
-4. If needed, override `DB_URL` and `DB_USER`; default values are `jdbc:postgresql://localhost:5432/matching_db` and `postgres`.
-5. Run `MatchingApplication.java` in IntelliJ or run `./mvnw spring-boot:run` (`.\mvnw.cmd spring-boot:run` on Windows).
+## Run locally using your existing PostgreSQL (port 5432)
 
-### Optional Docker/PostGIS database (instead of local pgAdmin PostgreSQL)
+1. In pgAdmin, create the database `matching_db`, then run **in matching_db**:
 
-Set `DB_PASSWORD` in your PowerShell session, and start this module's Docker Compose service:
+   ```sql
+   CREATE EXTENSION IF NOT EXISTS postgis;
+   SELECT PostGIS_Version();
+   ```
 
-```powershell
-$env:DB_PASSWORD = "your-postgresql-password"
+   If `CREATE EXTENSION` reports PostGIS is not installed, install PostGIS for your PostgreSQL server or use Docker below.
+
+2. Open a **CMD terminal** in `Backend\microservices\matching` and set your database password and demo profile in **that terminal only**:
+
+   ```cmd
+   set "DB_PASSWORD=YOUR_REAL_POSTGRES_PASSWORD"
+   set "SPRING_PROFILES_ACTIVE=local"
+   .\mvnw.cmd clean test
+   .\mvnw.cmd spring-boot:run
+   ```
+
+   For PowerShell, replace the `set` commands with `$env:DB_PASSWORD='...'` and `$env:SPRING_PROFILES_ACTIVE='local'`.
+
+3. Open **http://localhost:8082/swagger-ui.html**. API JSON: **http://localhost:8082/v3/api-docs**. If you don't see the Swagger page, make sure the server started, port 8082 isn't occupied and Maven resolved `springdoc-openapi-starter-webmvc-ui`.
+
+**Never put a real database password into `application.properties` or commit it to GitHub.** IntelliJ: Run → Edit Configurations → Environment variables, set `DB_PASSWORD`, optionally `SPRING_PROFILES_ACTIVE=local`.
+
+### Alternative: Docker PostgreSQL + PostGIS on port 5433
+
+From the same folder in CMD:
+
+```cmd
+set "DB_PASSWORD=YOUR_LOCAL_DEMO_PASSWORD"
+set "DB_URL=jdbc:postgresql://localhost:5433/matching_db"
+set "SPRING_PROFILES_ACTIVE=local"
 docker compose up -d
+.\mvnw.cmd clean test
+.\mvnw.cmd spring-boot:run
 ```
 
-This container listens on **localhost:5433** to avoid clashing with an existing PostgreSQL server on port 5432. In the same terminal or IntelliJ Run configuration, set:
+The `compose.yaml` exposes PostgreSQL **only on localhost:5433** to avoid clashing with an installed instance on port 5432. Check that the container initialized the PostGIS extension: `docker compose exec postgres psql -U postgres -d matching_db -c "CREATE EXTENSION IF NOT EXISTS postgis;"`.
 
-`DB_URL=jdbc:postgresql://localhost:5433/matching_db`
+## Swagger UI hands-on walkthrough
 
-The Docker image includes PostGIS and initializes the database for you. Do not change a running production database's PostGIS major version by simply changing the image tag.
+In Swagger click **Try it out → Execute** for each request, **in order**. Use `SPRING_PROFILES_ACTIVE=local` to show the three `/api/local/*` endpoints (the demo data is deliberately never exposed when the profile is inactive).
 
-To test compilation without starting PostgreSQL, use `./mvnw clean test`; the test suite uses an in-memory H2 database.
+**A. Create simulated association** — `POST /api/local/candidates`
 
-## REST endpoints
+```json
+{
+  "id": "550e8400-e29b-41d4-a716-446655440001",
+  "name": "Tunis Local Charity (demo)",
+  "acceptedCategory": "VEGETABLES",
+  "availableCapacityKg": 100,
+  "latitude": 36.8065,
+  "longitude": 10.1815,
+  "verified": true
+}
+```
 
-| Method | Endpoint | Purpose |
-| --- | --- | --- |
-| GET | `/api/matching/hello` | Health smoke test: returns `hello im matching and pickup service` |
-| POST | `/api/matches` | Create a donation/association match |
-| GET | `/api/matches/{id}` | Read a match |
-| POST | `/api/pickups` | Schedule one pickup for a match |
-| GET | `/api/pickups/{id}` | Read a pickup |
-| POST | `/api/pickups/{id}/assign` | Assign a driver |
-| PATCH | `/api/pickups/{id}/status` | Update the status |
-
-All endpoint addresses are relative to `http://localhost:8082`.
-
-### 1. Create match
-
-`POST /api/matches`
+**B. Auto-match to closest suitable association** — `POST /api/local/matches/nearest`
 
 ```json
 {
   "offerId": "550e8400-e29b-41d4-a716-446655440000",
-  "associationId": "550e8400-e29b-41d4-a716-446655440001",
-  "quantityKg": 15
+  "category": "VEGETABLES",
+  "quantityKg": 15,
+  "latitude": 36.8100,
+  "longitude": 10.1850,
+  "maxDistanceMeters": 20000
 }
 ```
 
-Returns HTTP 201. Copy `id` from the response; it is the match UUID.
+Expected: HTTP **201**, including a generated `id`, selected `associationId` and `distanceM`. **Copy the generated match `id`.** The demo candidate's capacity reduces to 85 kg. This distance is straight-line, not road travel distance.
 
-### 2. Schedule pickup
+You can instead call the normal `POST /api/matches` using the `offerId`, `associationId`, and `quantityKg` fields; manual creation does not require PostGIS.
 
-`POST /api/pickups`
+**C. Schedule pickup** — `POST /api/pickups` with a **future** date; replace `PASTE_MATCH_UUID` with the actual UUID.
 
 ```json
 {
-  "matchId": "<match-uuid-from-the-previous-response>",
-  "scheduledAt": "2026-11-13T16:00:00"
+  "matchId": "PASTE_MATCH_UUID",
+  "scheduledAt": "2035-01-01T15:00:00"
 }
 ```
 
-Returns HTTP 201. Copy the pickup `id` from this response.
+Expected: HTTP **201**, status `SCHEDULED`. **Copy pickup `id`.**
 
-### 3. Assign driver
-
-`POST /api/pickups/{pickupId}/assign`
+**D. Assign driver** — `POST /api/pickups/{id}/assign`, replace `{id}` with pickup UUID.
 
 ```json
-{
-  "driverId": "550e8400-e29b-41d4-a716-446655440002"
-}
+{"driverId": "550e8400-e29b-41d4-a716-446655440002"}
 ```
 
-Returns HTTP 201.
+Expected: HTTP **201**, assignment `ASSIGNED`; pickup becomes `ASSIGNED`.
 
-### 4. Update pickup status
-
-`PATCH /api/pickups/{pickupId}/status`
+**E. Start delivery** — `PATCH /api/pickups/{id}/status`
 
 ```json
-{ "status": "DELIVERED" }
+{"status": "IN_TRANSIT"}
 ```
 
-Allowed values: `SCHEDULED`, `PICKED_UP`, `DELIVERED`, `CANCELLED`.
+**F. Complete delivery** — Same PATCH request with:
 
-## Database tables
+```json
+{"status": "DELIVERED"}
+```
 
-With `spring.jpa.hibernate.ddl-auto=update` (development only), Hibernate creates:
+Expected: HTTP **200**, `deliveredAt` populated; the donation match becomes `FULFILLED` and the assignment becomes `COMPLETED`. GET `/api/pickups/{id}/history` should show four steps: `SCHEDULED`, `ASSIGNED`, `IN_TRANSIT`, `DELIVERED`.
 
-- `donation_matches` (`offerId`, `associationId`, quantity, status, matched time)
-- `pickups` (one pickup per match, scheduled time, delivery status)
-- `driver_assignments` (driver ID, pickup ID, assignment status)
+### Negative cases to test
 
-`offerId`, `associationId`, and `driverId` are **identifiers owned by other microservices**, not foreign keys in this database. In this version, they are not yet validated through REST, events, or the API Gateway.
+- `POST /api/matches` with `quantityKg: -2` → **400**.
+- `GET /api/matches/{unknown-uuid}` → **404**.
+- `POST /api/pickups` twice for the same match → **409**.
+- Assign driver twice to same pickup → **409**.
+- `SCHEDULED → DELIVERED` without assignment/transit → **409**.
+- Cancelling a pending auto-match via `PATCH /api/matches/{id}/cancel` restores demo association capacity.
+- After `DELIVERED`, attempt `IN_TRANSIT` → **409**.
+- Local auto-match without a verified candidate within range → **404**.
+- To test reassignment: on another pickup, assign driver, call `PATCH /api/assignments/{id}/cancel` with its **assignment ID**, then assign another driver. The pickup returns to `SCHEDULED`.
 
-## Current scope and next steps
+**Note:** `X-Actor-Id` is a local, **untrusted** header for audit simulation; later replace with Keycloak subject identity.
 
-This implements the initial CRUD-style workflow from our Matching & Pickup plan. For full team integration, add validation against the Donation, Partner, and Volunteer services; real geospatial matching with PostGIS; authentication; event publishing; and robust concurrent assignment rules. Do not consider this production ready.
+## What is intentionally NOT integrated
+
+- No actual Donation Offer/Partner Registry/Driver REST calls, because URLs and shared contracts must be agreed with the teammates.
+- No real Volunteer Driver availability confirmation. Driver IDs supplied in Swagger are **stubs**.
+- No Keycloak authorization yet. This local API is not production-ready. Keep the service reachable only on localhost during testing.
+- No RabbitMQ publisher yet. **`matching_outbox` is persisted inside the same transaction** for `MatchConfirmed`, `MatchCancelled`, `DriverAssigned`, `DeliveryCompleted`, and `PickupCancelled`. Add a reliable publisher later and mark events as published after broker confirmation.
+- `local_association_candidates` is **only a local testing snapshot**, not a real Partner Registry database. Never treat those rows as authoritative after integration. To stop exposing its endpoints, remove the `local` Spring profile.
+- `ddl-auto=update` is **development only**. Use Flyway/Liquibase and explicit migrations before shared deployment.
+
+See `INTEGRATION_CONTRACT.md` for the specific teammate questions and final integration plan.
