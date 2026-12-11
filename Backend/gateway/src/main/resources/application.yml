@@ -1,0 +1,145 @@
+server:
+  port: ${GATEWAY_PORT:8090}
+
+spring:
+  application:
+    name: gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          # Add X-Forwarded-* headers for requests coming from local/private networks,
+          # so services (and Swagger "Try it out") build links with the Gateway URL.
+          trusted-proxies: (127\.0\.0\.1|0:0:0:0:0:0:0:1|10\..*|172\.(1[6-9]|2\d|3[01])\..*|192\.168\..*)
+          # Every uri uses lb://<EUREKA-NAME>: the Gateway asks Eureka for the instances of the
+          # service and load-balances between them (round robin). No IP or port is hard-coded.
+          routes:
+            # ---------- API routes (paths from Documentation/FoodRescue_TN_API_Contracts_V2.pdf) ----------
+
+            # 01 Donation Offer (spring.application.name=donation-offer-service)
+            - id: donation-service
+              uri: lb://DONATION-OFFER-SERVICE
+              predicates:
+                - Path=/api/offers/**,/api/reservations/**
+
+            # 02 Matching & Pickup (spring.application.name=matching-pickup-service)
+            - id: matching-service
+              uri: lb://MATCHING-PICKUP-SERVICE
+              predicates:
+                - Path=/api/matches/**,/api/pickups/**,/api/assignments/**,/api/local/**
+
+            # 03 Partner Registry & Trust (spring.application.name=partner-service)
+            - id: partner-service
+              uri: lb://PARTNER-SERVICE
+              predicates:
+                - Path=/api/partners/**
+
+            # 04 Impact Analytics (spring.application.name=Impact)
+            - id: impact-service
+              uri: lb://IMPACT
+              predicates:
+                - Path=/api/impact/**
+
+            # 05 Volunteer Driver (spring.application.name=Volunteer)
+            - id: volunteer-service
+              uri: lb://VOLUNTEER
+              predicates:
+                - Path=/api/drivers/**
+
+            # 07 Common User + Notification (spring.application.name=user-service)
+            - id: user-service
+              uri: lb://USER-SERVICE
+              predicates:
+                - Path=/api/users/**,/api/notifications/**
+
+            # 06 Surprise Basket Marketplace: API + its Swagger UI / OpenAPI docs
+            # (the service serves its docs under the same prefix).
+            - id: surprise-service
+              uri: lb://SURPRISE
+              predicates:
+                - Path=/api/surprise-baskets/**
+
+            # ---------- Documentation routes ----------
+            # /docs/<service>/v3/api-docs  ->  <service>/v3/api-docs (springdoc default path).
+            # StripPrefix=2 removes "/docs/<service>"; the Gateway sends X-Forwarded-Prefix, so the
+            # service writes "/docs/<service>" as its server URL and Swagger "Try it out" also goes
+            # through the Gateway (/docs/<service>/api/... -> /api/...).
+            - id: donation-docs
+              uri: lb://DONATION-OFFER-SERVICE
+              predicates:
+                - Path=/docs/donation/**
+              filters:
+                - StripPrefix=2
+            - id: matching-docs
+              uri: lb://MATCHING-PICKUP-SERVICE
+              predicates:
+                - Path=/docs/matching/**
+              filters:
+                - StripPrefix=2
+            - id: partner-docs
+              uri: lb://PARTNER-SERVICE
+              predicates:
+                - Path=/docs/partner/**
+              filters:
+                - StripPrefix=2
+            - id: impact-docs
+              uri: lb://IMPACT
+              predicates:
+                - Path=/docs/impact/**
+              filters:
+                - StripPrefix=2
+            - id: volunteer-docs
+              uri: lb://VOLUNTEER
+              predicates:
+                - Path=/docs/volunteer/**
+              filters:
+                - StripPrefix=2
+            - id: user-docs
+              uri: lb://USER-SERVICE
+              predicates:
+                - Path=/docs/user/**
+              filters:
+                - StripPrefix=2
+
+# One Swagger UI on the Gateway for all services: http://localhost:8090/swagger-ui.html
+# (pick the service in the "Select a definition" list at the top right).
+springdoc:
+  swagger-ui:
+    urls-primary-name: Surprise Basket Marketplace
+    urls:
+      - name: Surprise Basket Marketplace
+        url: /api/surprise-baskets/v3/api-docs
+      - name: Donation Offer
+        url: /docs/donation/v3/api-docs
+      - name: Matching & Pickup
+        url: /docs/matching/v3/api-docs
+      - name: Partner Registry & Trust
+        url: /docs/partner/v3/api-docs
+      - name: Impact Analytics
+        url: /docs/impact/v3/api-docs
+      - name: Volunteer Driver
+        url: /docs/volunteer/v3/api-docs
+      - name: User & Notification
+        url: /docs/user/v3/api-docs
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_SERVER_URL:http://127.0.0.1:8761/eureka/}
+    register-with-eureka: true
+    fetch-registry: true
+  instance:
+    prefer-ip-address: true
+    ip-address: ${SERVICE_IP:127.0.0.1}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway,prometheus
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
