@@ -1,5 +1,8 @@
 name: foodrescue-surprise
 
+# Starts this microservice with its own PostgreSQL database.
+#   docker compose up -d --wait postgres      -> database only (run the app from the IDE)
+#   docker compose up -d --build              -> database + Surprise service in Docker
 services:
   postgres:
     image: postgres:18.4
@@ -16,6 +19,23 @@ services:
       interval: 5s
       timeout: 5s
       retries: 12
+
+  surprise-service:
+    build: .
+    environment:
+      # Inside Docker the database is reached by its service name, not localhost.
+      DB_URL: jdbc:postgresql://postgres:5432/surprise_basket_db
+      DB_USERNAME: ${DB_USERNAME:-surprise_basket}
+      DB_PASSWORD: ${DB_PASSWORD:-surprise_local_dev}
+      SERVER_PORT: 8086
+      EUREKA_ENABLED: ${EUREKA_ENABLED:-false}
+      EUREKA_SERVER_URL: ${EUREKA_SERVER_URL:-http://host.docker.internal:8761/eureka/}
+      SERVICE_IP: ${SERVICE_IP:-127.0.0.1}
+    ports:
+      - "${SERVER_PORT:-8086}:8086"
+    depends_on:
+      postgres:
+        condition: service_healthy
 
 volumes:
   surprise-postgres-data:

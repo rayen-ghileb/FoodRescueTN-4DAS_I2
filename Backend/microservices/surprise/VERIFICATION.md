@@ -1,5 +1,7 @@
 # Execution verification
 
+For the Eureka and Actuator extension verified on 4 December 2026, see [WORKSHOP_VERIFICATION.md](WORKSHOP_VERIFICATION.md). The record below describes the original service implementation.
+
 Implementation checks were executed on 11 November 2026 (Africa/Lagos). The Hello request was also sent successfully from the Postman desktop application on 12 November 2026.
 
 ## Verified results
@@ -36,7 +38,7 @@ Start Docker Desktop before following the README's Compose commands. If a native
 
 Integration tests use `surprise_basket_test_db`, a random HTTP port and transaction rollback. The Hello MVC test needs no database.
 
-## Implementation scope
+## Original implementation scope
 
 The original entry point, Maven wrapper, package names, Java version and Spring Boot version are preserved. All implementation changes belong to `Backend/microservices/surprise`.
 

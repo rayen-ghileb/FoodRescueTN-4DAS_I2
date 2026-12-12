@@ -1,0 +1,66 @@
+{
+  "date": "2026-12-04",
+  "tests": {
+    "Eureka": {
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "Surprise unit": {
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "Surprise integration": {
+      "tests": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "instances": [
+    {
+      "instanceId": "Surprise:8087",
+      "port": 8087,
+      "status": "UP",
+      "healthCheckUrl": "http://127.0.0.1:8087/actuator/health",
+      "statusPageUrl": "http://127.0.0.1:8087/actuator/info"
+    },
+    {
+      "instanceId": "Surprise:8086",
+      "port": 8086,
+      "status": "UP",
+      "healthCheckUrl": "http://127.0.0.1:8086/actuator/health",
+      "statusPageUrl": "http://127.0.0.1:8086/actuator/info"
+    }
+  ],
+  "databaseOutage": {
+    "actuatorHttpStatus": 503,
+    "eurekaStatuses": [
+      "DOWN",
+      "DOWN"
+    ],
+    "helloHttpStatus": 200,
+    "recoveredStatuses": [
+      "UP",
+      "UP"
+    ]
+  },
+  "httpMetricsSnapshot": {
+    "unit": "seconds",
+    "measurements": {
+      "COUNT": 28.0,
+      "TOTAL_TIME": 8.486415099999999,
+      "MAX": 6.0517042
+    }
+  },
+  "loggerChange": {
+    "POST": 204,
+    "effectiveLevel": "DEBUG"
+  },
+  "unrelatedFilesUnchanged": 78,
+  "database": "PostgreSQL 18.4, surprise_basket_db on port 5546",
+  "dockerRuntimeUsed": false
+}
