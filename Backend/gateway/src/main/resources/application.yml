@@ -59,7 +59,7 @@ spring:
             - id: volunteer-service
               uri: "lb://${VOLUNTEER_SERVICE_ID:VOLUNTEER}"
               predicates:
-                - Path=/volunteer/**
+                - Path=/volunteer/**,/api/drivers/**,/api/admin/drivers/**
             - id: surprise-service
               uri: "lb://${SURPRISE_SERVICE_ID:SURPRISE}"
               predicates:
