@@ -1,0 +1,62 @@
+[
+  {
+    "Port": 8082,
+    "Path": "/actuator/health",
+    "Status": 200
+  },
+  {
+    "Port": 8082,
+    "Path": "/actuator/info",
+    "Status": 200
+  },
+  {
+    "Port": 8082,
+    "Path": "/actuator/metrics",
+    "Status": 200
+  },
+  {
+    "Port": 8082,
+    "Path": "/swagger-ui.html",
+    "Status": 200
+  },
+  {
+    "Port": 8182,
+    "Path": "/actuator/health",
+    "Status": 200
+  },
+  {
+    "Port": 8182,
+    "Path": "/actuator/info",
+    "Status": 200
+  },
+  {
+    "Port": 8182,
+    "Path": "/actuator/metrics",
+    "Status": 200
+  },
+  {
+    "Port": 8182,
+    "Path": "/swagger-ui.html",
+    "Status": 200
+  },
+  {
+    "Port": 8282,
+    "Path": "/actuator/health",
+    "Status": 200
+  },
+  {
+    "Port": 8282,
+    "Path": "/actuator/info",
+    "Status": 200
+  },
+  {
+    "Port": 8282,
+    "Path": "/actuator/metrics",
+    "Status": 200
+  },
+  {
+    "Port": 8282,
+    "Path": "/swagger-ui.html",
+    "Status": 200
+  }
+]

@@ -1,0 +1,86 @@
+[
+  {
+    "Service": "matching",
+    "Path": "/api/matching/hello",
+    "Status": 200,
+    "Result": "available"
+  },
+  {
+    "Service": "matching",
+    "Path": "/docs/matching",
+    "Status": 200,
+    "Result": "available"
+  },
+  {
+    "Service": "donation",
+    "Path": "/api/offers",
+    "Status": 503,
+    "Result": "pending team integration"
+  },
+  {
+    "Service": "donation",
+    "Path": "/docs/donation",
+    "Status": 503,
+    "Result": "pending team integration"
+  },
+  {
+    "Service": "partner",
+    "Path": "/api/partner/hello",
+    "Status": 503,
+    "Result": "pending team integration"
+  },
+  {
+    "Service": "partner",
+    "Path": "/docs/partner",
+    "Status": 503,
+    "Result": "pending team integration"
+  },
+  {
+    "Service": "impact",
+    "Path": "/impact/hello",
+    "Status": 503,
+    "Result": "pending team integration"
+  },
+  {
+    "Service": "impact",
+    "Path": "/docs/impact",
+    "Status": 503,
+    "Result": "pending team integration"
+  },
+  {
+    "Service": "volunteer",
+    "Path": "/volunteer/hello",
+    "Status": 503,
+    "Result": "pending team integration"
+  },
+  {
+    "Service": "volunteer",
+    "Path": "/docs/volunteer",
+    "Status": 503,
+    "Result": "pending team integration"
+  },
+  {
+    "Service": "surprise",
+    "Path": "/api/surprise-baskets/hello",
+    "Status": 503,
+    "Result": "pending team integration"
+  },
+  {
+    "Service": "surprise",
+    "Path": "/docs/surprise",
+    "Status": 503,
+    "Result": "pending team integration"
+  },
+  {
+    "Service": "user",
+    "Path": "/users/hello",
+    "Status": 503,
+    "Result": "pending team integration"
+  },
+  {
+    "Service": "user",
+    "Path": "/docs/user",
+    "Status": 503,
+    "Result": "pending team integration"
+  }
+]

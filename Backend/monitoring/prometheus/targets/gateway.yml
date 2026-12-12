@@ -1,0 +1,4 @@
+- targets:
+    - host.docker.internal:8090
+  labels:
+    service: gateway

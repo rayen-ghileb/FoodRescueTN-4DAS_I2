@@ -1,0 +1,32 @@
+[
+  {
+    "Round": 1,
+    "Path": "/users/hello",
+    "Status": 200
+  },
+  {
+    "Round": 1,
+    "Path": "/docs/user",
+    "Status": 503
+  },
+  {
+    "Round": 2,
+    "Path": "/users/hello",
+    "Status": 200
+  },
+  {
+    "Round": 2,
+    "Path": "/docs/user",
+    "Status": 503
+  },
+  {
+    "Round": 3,
+    "Path": "/users/hello",
+    "Status": 200
+  },
+  {
+    "Round": 3,
+    "Path": "/docs/user",
+    "Status": 503
+  }
+]

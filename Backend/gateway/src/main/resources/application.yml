@@ -1,0 +1,151 @@
+server:
+  port: ${GATEWAY_PORT:8090}
+  address: ${GATEWAY_BIND_ADDRESS:127.0.0.1}
+
+spring:
+  application:
+    name: gateway
+  cloud:
+    loadbalancer:
+      retry:
+        # Business requests are not retried. OpenApiGatewayRoutes applies one
+        # transport-error-only Gateway retry to GET /docs/*, for all services.
+        enabled: false
+    gateway:
+      server:
+        webflux:
+          discovery:
+            locator:
+              enabled: false
+          metrics:
+            enabled: true
+          httpclient:
+            connect-timeout: 5000
+            response-timeout: 10s
+          globalcors:
+            add-to-simple-url-handler-mapping: true
+            cors-configurations:
+              '[/**]':
+                allowedOrigins: ['${FRONTEND_ORIGIN:http://localhost:4200}']
+                allowedMethods: [GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS]
+                allowedHeaders: ['*']
+                exposedHeaders: [X-Matching-Instance, Location]
+          # Add X-Forwarded-* headers for requests coming from local/private networks,
+          # so services (and Swagger "Try it out") build links with the Gateway URL.
+          trusted-proxies: (127\.0\.0\.1|0:0:0:0:0:0:0:1|10\..*|172\.(1[6-9]|2\d|3[01])\..*|192\.168\..*)
+          routes:
+            - id: matching-service
+              uri: "lb://${MATCHING_SERVICE_ID:MATCHING-PICKUP-SERVICE}"
+              predicates:
+                - Path=/api/matching/**,/api/matches/**,/api/pickups/**,/api/assignments/**
+            - id: donation-service
+              uri: "lb://${DONATION_SERVICE_ID:DONATION-OFFER-SERVICE}"
+              predicates:
+                - Path=/api/offers/**,/api/reservations/**
+            - id: partner-service
+              uri: "lb://${PARTNER_SERVICE_ID:PARTNER-SERVICE}"
+              predicates:
+                - Path=/api/partners/**
+            - id: partner-hello
+              uri: "lb://${PARTNER_SERVICE_ID:PARTNER-SERVICE}"
+              predicates:
+                - Path=/api/partner/hello
+              filters:
+                - SetPath=/hello
+            - id: impact-service
+              uri: "lb://${IMPACT_SERVICE_ID:IMPACT}"
+              predicates:
+                - Path=/impact/**
+            - id: volunteer-service
+              uri: "lb://${VOLUNTEER_SERVICE_ID:VOLUNTEER}"
+              predicates:
+                - Path=/volunteer/**
+            - id: surprise-service
+              uri: "lb://${SURPRISE_SERVICE_ID:SURPRISE}"
+              predicates:
+                - Path=/api/surprise-baskets/**
+            - id: user-service
+              uri: "lb://${USER_SERVICE_ID:USER-SERVICE}"
+              predicates:
+                - Path=/api/users/**,/users/hello
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_SERVER_URL:http://127.0.0.1:8761/eureka/}
+    register-with-eureka: true
+    fetch-registry: true
+  instance:
+    prefer-ip-address: true
+    ip-address: ${SERVICE_IP:127.0.0.1}
+    instance-id: ${spring.application.name}:${eureka.instance.ip-address}:${server.port}
+    health-check-url-path: /actuator/health
+    status-page-url-path: /actuator/info
+
+management:
+  endpoint:
+    health:
+      show-details: never
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  info:
+    env:
+      enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        spring.cloud.gateway.requests: true
+
+info:
+  app:
+    name: ${spring.application.name}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    disable-swagger-default-url: true
+    urls-primary-name: "Matching & Pickup"
+    urls:
+      - name: "Matching & Pickup"
+        url: /docs/matching
+      - name: "Donation Offer"
+        url: /docs/donation
+      - name: "Partner Registry & Trust"
+        url: /docs/partner
+      - name: "Impact Analytics"
+        url: /docs/impact
+      - name: "Volunteer Driver"
+        url: /docs/volunteer
+      - name: "Surprise Basket Marketplace"
+        url: /docs/surprise
+      - name: "User & Auth"
+        url: /docs/user
+
+foodrescue:
+  docs:
+    matching:
+      service-id: "${MATCHING_SERVICE_ID:MATCHING-PICKUP-SERVICE}"
+      path: "${MATCHING_DOCS_PATH:/v3/api-docs}"
+    donation:
+      service-id: "${DONATION_SERVICE_ID:DONATION-OFFER-SERVICE}"
+      path: "${DONATION_DOCS_PATH:/v3/api-docs}"
+    partner:
+      service-id: "${PARTNER_SERVICE_ID:PARTNER-SERVICE}"
+      path: "${PARTNER_DOCS_PATH:/v3/api-docs}"
+    impact:
+      service-id: "${IMPACT_SERVICE_ID:IMPACT}"
+      path: "${IMPACT_DOCS_PATH:/v3/api-docs}"
+    volunteer:
+      service-id: "${VOLUNTEER_SERVICE_ID:VOLUNTEER}"
+      path: "${VOLUNTEER_DOCS_PATH:/v3/api-docs}"
+    surprise:
+      service-id: "${SURPRISE_SERVICE_ID:SURPRISE}"
+      path: "${SURPRISE_DOCS_PATH:/api/surprise-baskets/v3/api-docs}"
+    user:
+      service-id: "${USER_SERVICE_ID:USER-SERVICE}"
+      path: "${USER_DOCS_PATH:/v3/api-docs}"

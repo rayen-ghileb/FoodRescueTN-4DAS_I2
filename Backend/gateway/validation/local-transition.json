@@ -1,0 +1,83 @@
+{
+  "Timestamp": "2026-12-11T15:54:55.0908111+01:00",
+  "Total": 12,
+  "Successful": 8,
+  "Failed": 4,
+  "ExpectedInstances": 2,
+  "Cyclic": true,
+  "Balanced": true,
+  "Distribution": [
+    {
+      "Instance": "matching-8082",
+      "Count": 4,
+      "Percent": 33.33
+    },
+    {
+      "Instance": "matching-8282",
+      "Count": 4,
+      "Percent": 33.33
+    }
+  ],
+  "Sequence": [
+    {
+      "Request": 1,
+      "Status": 200,
+      "Instance": "matching-8082"
+    },
+    {
+      "Request": 2,
+      "Status": 503,
+      "Instance": ""
+    },
+    {
+      "Request": 3,
+      "Status": 200,
+      "Instance": "matching-8282"
+    },
+    {
+      "Request": 4,
+      "Status": 200,
+      "Instance": "matching-8082"
+    },
+    {
+      "Request": 5,
+      "Status": 503,
+      "Instance": ""
+    },
+    {
+      "Request": 6,
+      "Status": 200,
+      "Instance": "matching-8282"
+    },
+    {
+      "Request": 7,
+      "Status": 200,
+      "Instance": "matching-8082"
+    },
+    {
+      "Request": 8,
+      "Status": 503,
+      "Instance": ""
+    },
+    {
+      "Request": 9,
+      "Status": 200,
+      "Instance": "matching-8282"
+    },
+    {
+      "Request": 10,
+      "Status": 200,
+      "Instance": "matching-8082"
+    },
+    {
+      "Request": 11,
+      "Status": 503,
+      "Instance": ""
+    },
+    {
+      "Request": 12,
+      "Status": 200,
+      "Instance": "matching-8282"
+    }
+  ]
+}

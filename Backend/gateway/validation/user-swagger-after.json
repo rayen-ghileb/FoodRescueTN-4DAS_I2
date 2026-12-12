@@ -1,0 +1,22 @@
+[
+  {
+    "Path": "/users/hello",
+    "Status": 503
+  },
+  {
+    "Path": "/docs/user",
+    "Status": 503
+  },
+  {
+    "Path": "/docs/matching",
+    "Status": 503
+  },
+  {
+    "Path": "/docs/surprise",
+    "Status": 503
+  },
+  {
+    "Path": "/swagger-ui.html",
+    "Status": 200
+  }
+]
