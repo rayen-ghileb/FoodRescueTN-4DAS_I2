@@ -1,0 +1,7 @@
+# Optional: replace [] with actual reachable teammate addresses after enabling metrics.
+# Example (do not use these placeholders literally):
+# - targets: ['172.20.10.5:8086']
+#   labels:
+#     service: surprise-basket-service
+#     metrics_path: /actuator/prometheus
+[]

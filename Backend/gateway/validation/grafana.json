@@ -1,0 +1,7 @@
+{
+  "Dashboard": "foodrescue-overview",
+  "Panels": 12,
+  "Provisioned": true,
+  "DatasourceStatus": "OK",
+  "DatasourceMessage": "Successfully queried the Prometheus API."
+}

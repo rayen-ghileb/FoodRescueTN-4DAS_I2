@@ -1,0 +1,2 @@
+Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 24.27 s -- in foodrescuetn4das_i2.gateway.GatewayRoutingTests
+Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 9.670 s -- in foodrescuetn4das_i2.gateway.OpenApiFailoverTests

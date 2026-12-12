@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Partner Registry &amp; Trust | FoodRescue TN</title>
+<style>
+:root{--bg:#f4f7f3;--card:#fff;--ink:#1b2a21;--muted:#66756b;--line:#e1e8e1;--green:#2f7d4f;--green-d:#235f3b;--green-l:#e6f3ea;--amber:#b7791f;--amber-l:#fdf3dc;--red:#c0392b;--red-l:#fbe9e7;--gray-l:#eceff0;--radius:12px}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--green-d);color:#fff;padding:18px 28px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+header h1{margin:0;font-size:20px;font-weight:650}
+header small{display:block;opacity:.8;font-weight:400;margin-top:2px}
+nav a{color:#fff;text-decoration:none;font-size:13px;margin-left:14px;padding:6px 12px;border:1px solid rgba(255,255,255,.35);border-radius:999px}
+nav a:hover{background:rgba(255,255,255,.15)}
+main{max-width:1180px;margin:0 auto;padding:24px 20px 60px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:22px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.stat b{display:block;font-size:28px;line-height:1.1}
+.stat span{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+.toolbar input,.toolbar select{padding:9px 12px;border:1px solid var(--line);border-radius:8px;font-size:14px;background:#fff;min-width:150px}
+.toolbar input[type=search]{flex:1;min-width:200px}
+button{font:inherit;cursor:pointer}
+.btn{background:var(--green);color:#fff;border:0;padding:9px 16px;border-radius:8px;font-size:14px;font-weight:600}
+.btn:hover{background:var(--green-d)}
+.btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--gray-l)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);padding:12px 14px;background:#fafbfa;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+td small{display:block;color:var(--muted)}
+.badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600}
+.PENDING{background:var(--amber-l);color:var(--amber)}
+.VERIFIED{background:var(--green-l);color:var(--green-d)}
+.SUSPENDED{background:var(--red-l);color:var(--red)}
+.REJECTED{background:var(--gray-l);color:#555}
+.trust{display:flex;align-items:center;gap:8px;min-width:130px}
+.bar{flex:1;height:8px;background:var(--gray-l);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px}
+.HIGH{background:var(--green)}.MEDIUM{background:#d69e2e}.LOW{background:var(--red)}
+.actions{display:flex;gap:6px;flex-wrap:wrap}
+.actions button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:4px 9px;font-size:12px}
+.actions button:hover{background:var(--gray-l)}
+.actions .ok{color:var(--green-d);border-color:#b9dcc6}
+.actions .warn{color:var(--amber);border-color:#ecd9a8}
+.actions .bad{color:var(--red);border-color:#efc4be}
+.empty{padding:40px;text-align:center;color:var(--muted)}
+.pager{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;font-size:13px;color:var(--muted)}
+.pager div{display:flex;gap:8px}
+dialog{border:0;border-radius:var(--radius);padding:0;width:min(520px,94vw);box-shadow:0 20px 60px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(20,30,24,.45)}
+dialog form{padding:22px}
+dialog h2{margin:0 0 14px;font-size:18px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid .full{grid-column:1/-1}
+label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:4px}
+dialog input,dialog select,dialog textarea{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:14px}
+.err{background:var(--red-l);color:var(--red);padding:8px 12px;border-radius:8px;font-size:13px;margin-top:12px;display:none;white-space:pre-line}
+.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#1b2a21;color:#fff;padding:11px 18px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s;max-width:90vw;z-index:50}
+#toast.show{opacity:1}
+#toast.error{background:var(--red)}
+@media(max-width:560px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Partner Registry &amp; Trust<small>FoodRescue TN | partner-service</small></h1>
+  <nav>
+    <a href="/swagger-ui.html" target="_blank">Swagger</a>
+    <a href="http://localhost:8761" target="_blank">Eureka</a>
+    <a href="/actuator/health" target="_blank">Health</a>
+  </nav>
+</header>
+
+<main>
+  <section class="stats" id="stats"></section>
+
+  <div class="toolbar">
+    <input type="search" id="q" placeholder="Search by name...">
+    <select id="fType"><option value="">All types</option></select>
+    <select id="fStatus"><option value="">All statuses</option><option>PENDING</option><option>VERIFIED</option><option>SUSPENDED</option><option>REJECTED</option></select>
+    <select id="fGov"><option value="">All governorates</option></select>
+    <button class="btn" id="addBtn">+ Add partner</button>
+  </div>
+
+  <div class="panel">
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Partner</th><th>Type</th><th>Governorate</th><th>Status</th><th>Trust</th><th>Actions</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div class="pager"><span id="pageInfo"></span><div><button class="btn ghost" id="prev">Previous</button><button class="btn ghost" id="next">Next</button></div></div>
+  </div>
+</main>
+
+<dialog id="formDlg">
+  <form method="dialog" id="partnerForm">
+    <h2 id="formTitle">Add partner</h2>
+    <div class="grid">
+      <div class="full"><label>Name</label><input name="name" required maxlength="120"></div>
+      <div><label>Type</label><select name="type" id="typeSel" required></select></div>
+      <div><label>Governorate</label><select name="governorate" id="govSel" required></select></div>
+      <div><label>Email</label><input name="email" type="email" required></div>
+      <div><label>Phone (optional)</label><input name="phone" placeholder="+21698123456"></div>
+      <div class="full"><label>Address</label><input name="address" required maxlength="255"></div>
+      <div class="full"><label>Registration number (matricule fiscal / RNE)</label><input name="registrationNumber" required maxlength="30"></div>
+    </div>
+    <div class="err" id="formErr"></div>
+    <div class="modal-actions"><button type="button" class="btn ghost" data-close>Cancel</button><button type="submit" class="btn">Save</button></div>
+  </form>
+</dialog>
+
+<dialog id="statusDlg">
+  <form method="dialog" id="statusForm">
+    <h2 id="statusTitle">Change status</h2>
+    <label>Reason (required)</label>
+    <textarea name="reason" rows="3" maxlength="255" required></textarea>
+    <div class="err" id="statusErr"></div>
+    <div class="modal-actions"><button type="button" class="btn ghost" data-close>Cancel</button><button type="submit" class="btn">Confirm</button></div>
+  </form>
+</dialog>
+
+<dialog id="trustDlg">
+  <form method="dialog" id="trustForm">
+    <h2>Trust score</h2>
+    <label>Score: <b id="trustVal">50</b> / 100</label>
+    <input type="range" min="0" max="100" id="trustRange" style="padding:0">
+    <div class="err" id="trustErr"></div>
+    <div class="modal-actions"><button type="button" class="btn ghost" data-close>Cancel</button><button type="submit" class="btn">Save</button></div>
+  </form>
+</dialog>
+
+<div id="toast"></div>
+
+<script>
+const API = '/api/partners';
+const TYPES = ['RESTAURANT','BAKERY','SUPERMARKET','HOTEL','CATERER','FARM','ASSOCIATION','FOOD_BANK'];
+const GOVS = ['Ariana','Béja','Ben Arous','Bizerte','Gabès','Gafsa','Jendouba','Kairouan','Kasserine','Kébili','Kef','Mahdia','Manouba','Médenine','Monastir','Nabeul','Sfax','Sidi Bouzid','Siliana','Sousse','Tataouine','Tozeur','Tunis','Zaghouan'];
+const state = { page: 0, size: 8, totalPages: 0, editingId: null, actionId: null, actionStatus: null, rows: new Map() };
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...opts });
+  if (res.status === 204) return null;
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    const e = new Error((data && data.detail) || ('HTTP ' + res.status));
+    e.fields = data && data.errors;
+    throw e;
+  }
+  return data;
+}
+
+let toastTimer;
+function toast(msg, isError = false) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'show' + (isError ? ' error' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.className = '', 3200);
+}
+
+function showErr(el, e) {
+  const lines = e.fields ? Object.entries(e.fields).map(([k, v]) => k + ': ' + v) : [e.message];
+  el.textContent = lines.join('\n');
+  el.style.display = 'block';
+}
+
+function fillOptions(sel, values, withCurrent) {
+  if (withCurrent && !values.includes(withCurrent)) values = [...values, withCurrent];
+  sel.innerHTML = values.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+}
+
+async function loadStats() {
+  try {
+    const s = await api(API + '/stats');
+    const cards = [['Total partners', s.total], ['Verified', s.verified], ['Pending', s.pending], ['Suspended / rejected', s.suspended + s.rejected], ['Avg trust score', s.averageTrustScore]];
+    $('#stats').innerHTML = cards.map(([l, v]) => `<div class="stat"><b>${esc(v)}</b><span>${l}</span></div>`).join('');
+  } catch (e) { toast('Could not load stats: ' + e.message, true); }
+}
+
+async function loadTable() {
+  const p = new URLSearchParams({ page: state.page, size: state.size, sort: 'createdAt,desc' });
+  const f = { q: $('#q').value.trim(), type: $('#fType').value, status: $('#fStatus').value, governorate: $('#fGov').value };
+  Object.entries(f).forEach(([k, v]) => v && p.set(k, v));
+  try {
+    const data = await api(API + '?' + p);
+    state.totalPages = data.totalPages;
+    state.rows = new Map(data.content.map(r => [r.id, r]));
+    $('#rows').innerHTML = data.content.length ? data.content.map(row).join('') : `<tr><td colspan="6" class="empty">No partners match your filters.</td></tr>`;
+    $('#pageInfo').textContent = `Page ${data.totalPages ? data.number + 1 : 0} of ${data.totalPages} | ${data.totalElements} partner(s)`;
+    $('#prev').disabled = data.number <= 0;
+    $('#next').disabled = data.number + 1 >= data.totalPages;
+  } catch (e) { toast('Could not load partners: ' + e.message, true); }
+}
+
+function row(r) {
+  const verifyBtn = r.status !== 'VERIFIED' ? `<button class="ok" data-act="verify" data-id="${r.id}">Verify</button>` : '';
+  const suspendBtn = r.status === 'VERIFIED' ? `<button class="warn" data-act="suspend" data-id="${r.id}">Suspend</button>` : '';
+  const rejectBtn = r.status === 'PENDING' ? `<button class="warn" data-act="reject" data-id="${r.id}">Reject</button>` : '';
+  return `<tr>
+    <td><b>${esc(r.name)}</b><small>${esc(r.email)} | ${esc(r.registrationNumber)}</small></td>
+    <td>${esc(r.type.replace('_', ' '))}</td>
+    <td>${esc(r.governorate)}</td>
+    <td><span class="badge ${r.status}">${r.status}</span>${r.statusReason ? `<small>${esc(r.statusReason)}</small>` : ''}</td>
+    <td><div class="trust"><div class="bar"><i class="${r.trustLevel}" style="width:${r.trustScore}%"></i></div><b>${r.trustScore}</b></div></td>
+    <td><div class="actions">${verifyBtn}${suspendBtn}${rejectBtn}
+      <button data-act="trust" data-id="${r.id}">Trust</button>
+      <button data-act="check" data-id="${r.id}">Eligible?</button>
+      <button data-act="edit" data-id="${r.id}">Edit</button>
+      <button class="bad" data-act="delete" data-id="${r.id}">Delete</button></div></td></tr>`;
+}
+
+async function refresh() { await Promise.all([loadStats(), loadTable()]); }
+
+async function setStatus(id, status, reason) {
+  await api(`${API}/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status, reason }) });
+  toast('Status updated to ' + status);
+  refresh();
+}
+
+$('#rows').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-act]');
+  if (!b) return;
+  const id = Number(b.dataset.id), r = state.rows.get(id);
+  try {
+    switch (b.dataset.act) {
+      case 'verify': await setStatus(id, 'VERIFIED'); break;
+      case 'suspend': case 'reject':
+        state.actionId = id; state.actionStatus = b.dataset.act === 'suspend' ? 'SUSPENDED' : 'REJECTED';
+        $('#statusTitle').textContent = (state.actionStatus === 'SUSPENDED' ? 'Suspend ' : 'Reject ') + r.name;
+        $('#statusForm').reset(); $('#statusErr').style.display = 'none'; $('#statusDlg').showModal(); break;
+      case 'trust':
+        state.actionId = id; $('#trustRange').value = r.trustScore; $('#trustVal').textContent = r.trustScore;
+        $('#trustErr').style.display = 'none'; $('#trustDlg').showModal(); break;
+      case 'check': {
+        const c = await api(`${API}/${id}/eligibility`);
+        toast((c.eligible ? 'Eligible: ' : 'Not eligible: ') + c.message, !c.eligible); break;
+      }
+      case 'edit': openForm(r); break;
+      case 'delete':
+        if (confirm(`Delete "${r.name}"? This cannot be undone.`)) {
+          await api(`${API}/${id}`, { method: 'DELETE' }); toast('Partner deleted'); refresh();
+        } break;
+    }
+  } catch (err) { toast(err.message, true); }
+});
+
+function openForm(r) {
+  state.editingId = r ? r.id : null;
+  $('#formTitle').textContent = r ? 'Edit partner' : 'Add partner';
+  $('#partnerForm').reset();
+  fillOptions($('#govSel'), GOVS, r && r.governorate);
+  if (r) {
+    const f = $('#partnerForm').elements;
+    ['name','type','governorate','email','phone','address','registrationNumber'].forEach(k => f[k].value = r[k] ?? '');
+  }
+  $('#formErr').style.display = 'none';
+  $('#formDlg').showModal();
+}
+
+$('#partnerForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const body = Object.fromEntries(new FormData(e.target));
+  if (!body.phone || !body.phone.trim()) body.phone = null;   // empty phone must be null, not ""
+  try {
+    const editing = state.editingId;
+    await api(editing ? `${API}/${editing}` : API, { method: editing ? 'PUT' : 'POST', body: JSON.stringify(body) });
+    $('#formDlg').close(); toast(editing ? 'Partner updated' : 'Partner registered (PENDING)'); refresh();
+  } catch (err) { showErr($('#formErr'), err); }
+});
+
+$('#statusForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  try { await setStatus(state.actionId, state.actionStatus, new FormData(e.target).get('reason')); $('#statusDlg').close(); }
+  catch (err) { showErr($('#statusErr'), err); }
+});
+
+$('#trustRange').addEventListener('input', e => $('#trustVal').textContent = e.target.value);
+$('#trustForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  try {
+    await api(`${API}/${state.actionId}/trust-score`, { method: 'PATCH', body: JSON.stringify({ score: Number($('#trustRange').value) }) });
+    $('#trustDlg').close(); toast('Trust score updated'); refresh();
+  } catch (err) { showErr($('#trustErr'), err); }
+});
+
+document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
+$('#addBtn').addEventListener('click', () => openForm(null));
+$('#prev').addEventListener('click', () => { state.page--; loadTable(); });
+$('#next').addEventListener('click', () => { state.page++; loadTable(); });
+let debounce;
+$('#q').addEventListener('input', () => { clearTimeout(debounce); debounce = setTimeout(() => { state.page = 0; loadTable(); }, 250); });
+['#fType', '#fStatus', '#fGov'].forEach(s => $(s).addEventListener('change', () => { state.page = 0; loadTable(); }));
+
+fillOptions($('#typeSel'), TYPES);
+$('#fType').innerHTML += TYPES.map(t => `<option value="${t}">${t.replace('_', ' ')}</option>`).join('');
+$('#fGov').innerHTML += GOVS.map(g => `<option value="${esc(g)}">${esc(g)}</option>`).join('');
+refresh();
+</script>
+</body>
+</html>

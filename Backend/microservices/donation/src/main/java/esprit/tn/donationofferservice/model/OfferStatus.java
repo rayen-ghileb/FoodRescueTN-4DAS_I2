@@ -1,5 +1,5 @@
 package esprit.tn.donationofferservice.model;
 
 public enum OfferStatus {
-    PUBLISHED, RESERVED, COMPLETED, CANCELLED, EXPIRED
+    AVAILABLE, RESERVED, COMPLETED, CANCELLED, EXPIRED
 }

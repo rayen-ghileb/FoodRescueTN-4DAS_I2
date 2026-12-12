@@ -6,8 +6,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class TestController {
 
-    @GetMapping("/volunteer/hello")
-    public String helloWorld() {
-        return "hello world this is volunteer microservice";
+    @GetMapping("/api/health")
+    public HealthResponse health() {
+        return new HealthResponse("UP", "volunteer");
+    }
+
+    public record HealthResponse(String status, String service) {
     }
 }

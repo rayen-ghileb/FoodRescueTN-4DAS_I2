@@ -1,14 +1,16 @@
 package esprit.tn.donationofferservice.model;
 
-import lombok.*;
-import java.time.LocalDateTime;
-import java.util.UUID;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
-@Data @NoArgsConstructor @AllArgsConstructor @Builder
+import java.time.Instant;
+
+@Getter
+@Setter
+@NoArgsConstructor
 public class OfferPhoto {
-    @Builder.Default
-    private UUID id = UUID.randomUUID();
+    private String id;
     private String fileUrl;
-    @Builder.Default
-    private LocalDateTime uploadedAt = LocalDateTime.now();
+    private Instant uploadedAt;
 }

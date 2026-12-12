@@ -2,6 +2,8 @@ package foodrescuetn4das_i2.surprise.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -31,8 +33,15 @@ public class SurpriseBasket {
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal price;
 
+    @Column(name = "quantity_available", nullable = false)
+    private Integer quantityAvailable;
+
+    @Column(length = 100)
+    private String governorate;
+
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 50)
-    private String status;
+    private BasketStatus status;
 
     @OneToMany(mappedBy = "surpriseBasket", fetch = FetchType.LAZY)
     private List<BasketOrder> orders = new ArrayList<>();
@@ -68,11 +77,27 @@ public class SurpriseBasket {
         this.price = price;
     }
 
-    public String getStatus() {
+    public Integer getQuantityAvailable() {
+        return quantityAvailable;
+    }
+
+    public void setQuantityAvailable(Integer quantityAvailable) {
+        this.quantityAvailable = quantityAvailable;
+    }
+
+    public String getGovernorate() {
+        return governorate;
+    }
+
+    public void setGovernorate(String governorate) {
+        this.governorate = governorate;
+    }
+
+    public BasketStatus getStatus() {
         return status;
     }
 
-    public void setStatus(String status) {
+    public void setStatus(BasketStatus status) {
         this.status = status;
     }
 

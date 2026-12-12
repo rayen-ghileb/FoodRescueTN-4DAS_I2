@@ -2,6 +2,8 @@ package foodrescuetn4das_i2.surprise.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -25,8 +27,9 @@ public class PaymentSimulation {
     @Column(name = "amount_tnd", nullable = false, precision = 12, scale = 2)
     private BigDecimal amountTND;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 50)
-    private String status;
+    private PaymentStatus status;
 
     // A simulation can exist before it has been processed.
     @Column(name = "processed_at")
@@ -48,11 +51,11 @@ public class PaymentSimulation {
         this.amountTND = amountTND;
     }
 
-    public String getStatus() {
+    public PaymentStatus getStatus() {
         return status;
     }
 
-    public void setStatus(String status) {
+    public void setStatus(PaymentStatus status) {
         this.status = status;
     }
 

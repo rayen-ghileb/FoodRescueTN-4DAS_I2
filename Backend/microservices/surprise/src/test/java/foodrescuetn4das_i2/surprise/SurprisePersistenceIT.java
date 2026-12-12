@@ -1,6 +1,9 @@
 package foodrescuetn4das_i2.surprise;
 
 import foodrescuetn4das_i2.surprise.entity.BasketOrder;
+import foodrescuetn4das_i2.surprise.entity.BasketStatus;
+import foodrescuetn4das_i2.surprise.entity.OrderStatus;
+import foodrescuetn4das_i2.surprise.entity.PaymentStatus;
 import foodrescuetn4das_i2.surprise.entity.BasketDescription;
 import foodrescuetn4das_i2.surprise.entity.PaymentSimulation;
 import foodrescuetn4das_i2.surprise.entity.PickupCode;
@@ -28,6 +31,7 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.UUID;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -62,6 +66,35 @@ class SurprisePersistenceIT {
     private EntityManager entityManager;
 
     @Test
+    void actuatorReportsHealthInfoAndHttpMetricsWithoutEureka() throws Exception {
+        HttpClient client = HttpClient.newHttpClient();
+        JsonMapper json = JsonMapper.builder().build();
+        String baseUrl = "http://127.0.0.1:" + port;
+
+        HttpResponse<String> health = client.send(HttpRequest.newBuilder(
+                URI.create(baseUrl + "/actuator/health")).GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(health.statusCode()).isEqualTo(200);
+        assertThat(json.readTree(health.body()).get("status").asText()).isEqualTo("UP");
+
+        HttpResponse<String> info = client.send(HttpRequest.newBuilder(
+                URI.create(baseUrl + "/actuator/info")).GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(info.statusCode()).isEqualTo(200);
+        assertThat(json.readTree(info.body()).get("app").get("name").asText()).isEqualTo("Surprise");
+
+        client.send(HttpRequest.newBuilder(URI.create(baseUrl + "/api/surprise-baskets/hello"))
+                .GET().build(), HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> metrics = client.send(HttpRequest.newBuilder(
+                URI.create(baseUrl + "/actuator/metrics/http.server.requests"))
+                .GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(metrics.statusCode()).isEqualTo(200);
+        assertThat(json.readTree(metrics.body()).get("name").asText()).isEqualTo("http.server.requests");
+
+        HttpResponse<String> loggers = client.send(HttpRequest.newBuilder(
+                URI.create(baseUrl + "/actuator/loggers")).GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(loggers.statusCode()).isEqualTo(404);
+    }
+
+    @Test
     void startsWithMigratedPostgresqlAndServesHello() throws Exception {
         assertThat(jdbcTemplate.queryForObject("SELECT current_database()", String.class))
                 .isNotEqualTo("surprise_basket_db");
@@ -77,6 +110,9 @@ class SurprisePersistenceIT {
                 .isEqualTo(1);
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM flyway_schema_history WHERE success AND version = '2'", Integer.class))
+                .isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM flyway_schema_history WHERE success AND version = '3'", Integer.class))
                 .isEqualTo(1);
 
         HttpRequest request = HttpRequest.newBuilder()
@@ -159,14 +195,14 @@ class SurprisePersistenceIT {
         assertThat(savedPayment.getId()).isEqualTo(payment.getId());
         assertThat(savedPayment.getBasketOrder().getId()).isEqualTo(order.getId());
         assertThat(savedPayment.getAmountTND()).isEqualByComparingTo("11.00");
-        assertThat(savedPayment.getStatus()).isEqualTo("PENDING");
+        assertThat(savedPayment.getStatus()).isEqualTo(PaymentStatus.PENDING);
         assertThat(savedPayment.getProcessedAt()).isNull();
         assertThat(orderRepository.findById(orderWithoutPayment.getId()).orElseThrow()
                 .getPaymentSimulation()).isNull();
 
         LocalDateTime processedAt = LocalDateTime.of(2027, 1, 1, 12, 0);
         savedPayment.setProcessedAt(processedAt);
-        savedPayment.setStatus("SIMULATED_SUCCESS");
+        savedPayment.setStatus(PaymentStatus.SIMULATED_SUCCESS);
         paymentSimulationRepository.saveAndFlush(savedPayment);
         entityManager.clear();
         assertThat(paymentSimulationRepository.findById(payment.getId()).orElseThrow().getProcessedAt())
@@ -186,7 +222,7 @@ class SurprisePersistenceIT {
         PaymentSimulation payment = new PaymentSimulation();
         payment.setBasketOrder(order);
         payment.setAmountTND(order.getTotalPrice());
-        payment.setStatus("PENDING");
+        payment.setStatus(PaymentStatus.PENDING);
         return payment;
     }
 
@@ -195,7 +231,8 @@ class SurprisePersistenceIT {
         basket.setOfferId(UUID.randomUUID());
         basket.setName("Bakery surprise");
         basket.setPrice(new BigDecimal("5.50"));
-        basket.setStatus("AVAILABLE");
+        basket.setQuantityAvailable(10);
+        basket.setStatus(BasketStatus.AVAILABLE);
         return basketRepository.saveAndFlush(basket);
     }
 
@@ -205,7 +242,7 @@ class SurprisePersistenceIT {
         order.setBuyerUserId(UUID.randomUUID());
         order.setQuantity(2);
         order.setTotalPrice(new BigDecimal("11.00"));
-        order.setStatus("RESERVED");
+        order.setStatus(OrderStatus.RESERVED);
         return orderRepository.saveAndFlush(order);
     }
 

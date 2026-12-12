@@ -1,0 +1,62 @@
+[
+  {
+    "Panel": "Service availability",
+    "Series": 4,
+    "Status": "success"
+  },
+  {
+    "Panel": "Requests per second",
+    "Series": 4,
+    "Status": "success"
+  },
+  {
+    "Panel": "HTTP 5xx errors per second",
+    "Series": 1,
+    "Status": "success"
+  },
+  {
+    "Panel": "P95 request latency",
+    "Series": 4,
+    "Status": "success"
+  },
+  {
+    "Panel": "JVM heap used",
+    "Series": 4,
+    "Status": "success"
+  },
+  {
+    "Panel": "Process CPU usage",
+    "Series": 4,
+    "Status": "success"
+  },
+  {
+    "Panel": "JVM live threads",
+    "Series": 4,
+    "Status": "success"
+  },
+  {
+    "Panel": "Active DB connections",
+    "Series": 3,
+    "Status": "success"
+  },
+  {
+    "Panel": "Total HTTP requests since service start",
+    "Series": 4,
+    "Status": "success"
+  },
+  {
+    "Panel": "Matching hello distribution (recent traffic %)",
+    "Series": 3,
+    "Status": "success"
+  },
+  {
+    "Panel": "HTTP responses by status class",
+    "Series": 4,
+    "Status": "success"
+  },
+  {
+    "Panel": "Average request latency",
+    "Series": 4,
+    "Status": "success"
+  }
+]
