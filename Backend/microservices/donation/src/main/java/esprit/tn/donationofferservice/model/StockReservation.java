@@ -1,17 +1,31 @@
 package esprit.tn.donationofferservice.model;
 
-import lombok.*;
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
-import java.util.UUID;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.mapping.Document;
 
-@Data @NoArgsConstructor @AllArgsConstructor @Builder
+import java.math.BigDecimal;
+import java.time.Instant;
+
+@Document(collection = "stock_reservations")
+@Getter
+@Setter
+@NoArgsConstructor
 public class StockReservation {
-    @Builder.Default
-    private UUID id = UUID.randomUUID();
+
+    @Id
+    private String id;
+
+    @Indexed
+    private String offerId;
+    private String foodItemId;
+
     private String sourceType;
-    private UUID sourceId;
+    private String sourceId;
     private BigDecimal quantity;
-    private LocalDateTime expiresAt;
+    private Instant expiresAt;
     private ReservationStatus status;
 }
