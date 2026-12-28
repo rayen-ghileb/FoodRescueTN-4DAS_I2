@@ -1,0 +1,89 @@
+<h1>Our impact</h1>
+
+@if (summary(); as total) {
+  <div class="totals">
+    <div>
+      <b>{{ total.savedKg | number: '1.0-1' }} kg</b> of food saved
+    </div>
+    <div>
+      <b>{{ total.mealsEstimated | number }}</b> meals
+    </div>
+    <div>
+      <b>{{ total.co2eAvoidedKg | number: '1.0-1' }} kg</b> of CO2e avoided
+    </div>
+    <div>
+      <b>{{ total.operations }}</b> deliveries and baskets
+    </div>
+  </div>
+  <p><button class="secondary" (click)="load()">Refresh</button></p>
+
+  @if (total.operations) {
+    <div class="charts">
+      <section>
+        <h2>Food saved per month</h2>
+        <app-bar-chart
+          label="Food saved per month (kg)"
+          [names]="monthNames()"
+          [values]="monthValues()"
+        />
+      </section>
+      <section>
+        <h2>Food saved per governorate</h2>
+        <app-bar-chart
+          label="Food saved per governorate (kg)"
+          [names]="governorateNames()"
+          [values]="governorateValues()"
+        />
+      </section>
+    </div>
+  }
+}
+
+@if (auth.is('ADMIN', 'DONOR')) {
+  <h2>Best donors</h2>
+  <table>
+    @for (donor of donors(); track donor.donorPartnerId) {
+      <tr>
+        <td>{{ donor.rank }}</td>
+        <td>{{ donor.donorName ?? 'Partner ' + donor.donorPartnerId }}</td>
+        <td>{{ donor.savedKg | number: '1.0-1' }} kg</td>
+      </tr>
+    } @empty {
+      <tr>
+        <td>No donation counted yet.</td>
+      </tr>
+    }
+  </table>
+}
+
+@if (auth.is('ADMIN')) {
+  <h2>Reports and forecast</h2>
+  <form (ngSubmit)="createReport()">
+    <label>Month <input type="month" name="month" [(ngModel)]="month" required /></label>
+    <button>Create the report</button>
+    <button type="button" class="secondary" (click)="computeForecast()">Forecast this month</button>
+  </form>
+  <ul>
+    @for (report of reports(); track report.id) {
+      <li>
+        {{ report.period }}, created on {{ report.createdAt | date: 'dd/MM HH:mm' }}
+        <button class="plain" (click)="download(report)">Download (CSV)</button>
+      </li>
+    }
+  </ul>
+  @if (forecast(); as result) {
+    <p>
+      Expected in {{ result.month }}: <b>{{ result.totalExpectedKg | number: '1.0-1' }} kg</b>
+    </p>
+    <ul>
+      @for (item of result.items; track item.governorate) {
+        <li>
+          {{ item.governorate }}: {{ item.expectedDemandKg | number: '1.0-1' }} kg (from
+          {{ item.monthsOfHistory }} months)
+        </li>
+      } @empty {
+        <li>Not enough past data: the forecast needs at least one completed month.</li>
+      }
+    </ul>
+  }
+}
