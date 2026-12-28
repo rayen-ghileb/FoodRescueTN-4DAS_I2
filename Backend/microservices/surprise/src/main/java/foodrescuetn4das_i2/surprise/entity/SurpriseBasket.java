@@ -27,6 +27,20 @@ public class SurpriseBasket {
     @Column(name = "offer_id", nullable = false)
     private UUID offerId;
 
+    // Food item of the offer and kg taken from it for one basket. Null for baskets older than V4.
+    @Column(name = "food_item_id", length = 64)
+    private String foodItemId;
+
+    @Column(name = "weight_kg", precision = 10, scale = 3)
+    private BigDecimal weightKg;
+
+    // Copied from the offer, so collecting a basket does not depend on the Donation service.
+    @Column(name = "donor_partner_id", length = 64)
+    private String donorPartnerId;
+
+    @Column(name = "food_category", length = 100)
+    private String foodCategory;
+
     @Column(nullable = false)
     private String name;
 
@@ -59,6 +73,43 @@ public class SurpriseBasket {
 
     public void setOfferId(UUID offerId) {
         this.offerId = offerId;
+    }
+
+    public String getFoodItemId() {
+        return foodItemId;
+    }
+
+    public void setFoodItemId(String foodItemId) {
+        this.foodItemId = foodItemId;
+    }
+
+    public BigDecimal getWeightKg() {
+        return weightKg;
+    }
+
+    public void setWeightKg(BigDecimal weightKg) {
+        this.weightKg = weightKg;
+    }
+
+    public String getDonorPartnerId() {
+        return donorPartnerId;
+    }
+
+    public void setDonorPartnerId(String donorPartnerId) {
+        this.donorPartnerId = donorPartnerId;
+    }
+
+    public String getFoodCategory() {
+        return foodCategory;
+    }
+
+    public void setFoodCategory(String foodCategory) {
+        this.foodCategory = foodCategory;
+    }
+
+    /** False for the baskets created before they were linked to a donation. */
+    public boolean isLinkedToStock() {
+        return foodItemId != null && weightKg != null;
     }
 
     public String getName() {

@@ -23,6 +23,12 @@ public record OrderResponse(
         LocalDateTime collectedAt,
         PaymentStatus paymentStatus
 ) {
+    /** The shop must ask the citizen for the code, so it does not see it here. */
+    public OrderResponse withoutPickupCode() {
+        return new OrderResponse(id, basketId, basketName, buyerUserId, quantity, totalPrice, status,
+                null, pickupCodeExpiresAt, collectedAt, paymentStatus);
+    }
+
 
     public static OrderResponse from(BasketOrder order) {
         PickupCode code = order.getPickupCode();

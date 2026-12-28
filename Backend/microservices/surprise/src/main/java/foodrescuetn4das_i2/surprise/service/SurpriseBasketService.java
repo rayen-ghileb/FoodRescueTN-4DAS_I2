@@ -16,6 +16,7 @@ import foodrescuetn4das_i2.surprise.repository.SurpriseBasketRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
@@ -28,17 +29,21 @@ public class SurpriseBasketService {
     private final SurpriseBasketRepository basketRepository;
     private final BasketDescriptionRepository descriptionRepository;
     private final BasketOrderRepository orderRepository;
+    private final DonationStockService donationStock;
 
     public SurpriseBasketService(SurpriseBasketRepository basketRepository,
                                  BasketDescriptionRepository descriptionRepository,
-                                 BasketOrderRepository orderRepository) {
+                                 BasketOrderRepository orderRepository,
+                                 DonationStockService donationStock) {
         this.basketRepository = basketRepository;
         this.descriptionRepository = descriptionRepository;
         this.orderRepository = orderRepository;
+        this.donationStock = donationStock;
     }
 
     public BasketResponse create(BasketRequest request) {
         SurpriseBasket basket = new SurpriseBasket();
+        linkToStock(basket, request);
         applyRequest(basket, request);
         basket.setStatus(request.quantityAvailable() > 0 ? BasketStatus.AVAILABLE : BasketStatus.SOLD_OUT);
         return BasketResponse.from(basketRepository.save(basket));
@@ -69,6 +74,9 @@ public class SurpriseBasketService {
         SurpriseBasket basket = getBasket(id);
         if (basket.getStatus() == BasketStatus.CANCELLED) {
             throw new BusinessRuleException("A cancelled basket cannot be modified");
+        }
+        if (needsStockCheck(basket, request)) {
+            linkToStock(basket, request);
         }
         applyRequest(basket, request);
         basket.setStatus(request.quantityAvailable() > 0 ? BasketStatus.AVAILABLE : BasketStatus.SOLD_OUT);
@@ -121,6 +129,27 @@ public class SurpriseBasketService {
     private SurpriseBasket getBasket(UUID id) {
         return basketRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Basket", id));
+    }
+
+    /** A new price or name does not concern the Donation service. */
+    private boolean needsStockCheck(SurpriseBasket basket, BasketRequest request) {
+        boolean sameContent = request.offerId().equals(basket.getOfferId())
+                && request.foodItemId().equals(basket.getFoodItemId())
+                && basket.getWeightKg() != null && request.weightKg().compareTo(basket.getWeightKg()) == 0;
+        if (!sameContent && orderRepository.existsBySurpriseBasketIdAndStatusIn(basket.getId(), ACTIVE_ORDER_STATUSES)) {
+            throw new BusinessRuleException("The content of a basket cannot change while it has active orders");
+        }
+        return !sameContent || request.quantityAvailable() > basket.getQuantityAvailable();
+    }
+
+    private void linkToStock(SurpriseBasket basket, BasketRequest request) {
+        BigDecimal kilograms = request.weightKg().multiply(BigDecimal.valueOf(request.quantityAvailable()));
+        DonationStockService.BasketSource source =
+                donationStock.findSource(request.offerId(), request.foodItemId(), kilograms);
+        basket.setFoodItemId(request.foodItemId());
+        basket.setWeightKg(request.weightKg());
+        basket.setDonorPartnerId(source.donorPartnerId());
+        basket.setFoodCategory(source.foodCategory());
     }
 
     private void applyRequest(SurpriseBasket basket, BasketRequest request) {

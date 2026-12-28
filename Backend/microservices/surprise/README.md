@@ -5,7 +5,7 @@ FoodRescue TN microservice that lets restaurants and bakeries sell unsold food a
 | | |
 | --- | --- |
 | Port | `8086` |
-| Eureka name | `SURPRISE` (instance id `Surprise:8086`) |
+| Eureka name | `SURPRISE` (instance id `Surprise:<ip>:8086`) |
 | Gateway route | `Path=/api/surprise-baskets/**` → `lb://SURPRISE` |
 | Database | PostgreSQL `surprise_basket_db` (own database, Flyway migrations) |
 | Stack | Java 17, Spring Boot 4.1.2, Spring Data JPA, Flyway, Bean Validation, springdoc-openapi, Eureka client, Actuator |
@@ -21,6 +21,9 @@ entity/        JPA entities + status enums
 exception/     custom exceptions + GlobalExceptionHandler (Problem Details)
 config/        OpenAPI (bearer token security scheme)
 health/        custom health indicator (checks the 5 tables exist)
+security/      Keycloak token, roles, current user
+client/        OpenFeign client of the Donation service
+messaging/     events for RabbitMQ (outbox)
 ```
 
 Controllers never touch repositories; entities never leave the service layer (they are mapped to DTOs).
@@ -33,29 +36,42 @@ SurpriseBasket 1 ── * BasketOrder 1 ── 0..1 PickupCode
                                   1 ── 0..1 PaymentSimulation
 ```
 
-`offerId` (Donation service) and `buyerUserId` (User service) are external ids only: no foreign key to another service's database.
+`offerId` and `foodItemId` (Donation service) and `buyerUserId` (Keycloak) are external ids only: no foreign key to another service's database.
+
+## Links with the other services
+
+| With | How | When |
+| --- | --- | --- |
+| Donation | OpenFeign `GET /api/offers/{id}` | a basket is created: the offer must be available and have enough kg |
+| Donation | OpenFeign `POST /api/offers/{id}/reservations` | a citizen orders: the kg are reserved. If Donation refuses (409) or is down (**503**), the order is rolled back |
+| Donation | OpenFeign `POST /api/reservations/{id}/release` | an order is cancelled |
+| Impact | RabbitMQ `basket.collected` | a basket is collected |
+
+Feign finds Donation by its Eureka name and uses this service's own Keycloak account (`ServiceTokenConfig`). The event is saved in `outbox_events` in the same transaction as the order, then sent by `OutboxPublisher`: if RabbitMQ is down it is sent later.
 
 ## API
 
 All endpoints are under `/api/surprise-baskets`.
 
+Reading needs a token. Managing baskets and collecting orders needs the role `DONOR`; ordering, paying and cancelling an order needs `CITIZEN`. `ADMIN` can do everything. Without a token: **401**; with the wrong role: **403**.
+
 | Method | Path | Success | Errors |
 | --- | --- | --- | --- |
-| POST | `/` | 201 + `Location` | 400 |
+| POST | `/` | 201 + `Location` | 400, 409, 503 |
 | GET | `/?governorate=&status=` | 200 | 400 |
 | GET | `/{id}` | 200 | 404 |
-| PUT | `/{id}` | 200 | 400, 404, 409 |
+| PUT | `/{id}` | 200 | 400, 404, 409, 503 |
 | POST | `/{id}/cancel` | 200 | 404, 409 |
 | DELETE | `/{id}` | 204 | 404, 409 |
 | POST | `/{id}/descriptions` | 201 | 400, 404 |
 | GET | `/{id}/descriptions` | 200 | 404 |
 | DELETE | `/{id}/descriptions/{descriptionId}` | 204 | 404 |
-| POST | `/orders` | 201 + `Location` | 400, 404, 409 |
+| POST | `/orders` | 201 + `Location` | 400, 404, 409, 503 |
 | GET | `/orders?buyerUserId=&basketId=` | 200 | 400 |
 | GET | `/orders/{id}` | 200 | 404 |
 | POST | `/orders/{id}/pay` | 200 | 404, 409 |
 | POST | `/orders/{id}/collect` | 200 | 400, 404, 409 |
-| POST | `/orders/{id}/cancel` | 200 | 404, 409 |
+| POST | `/orders/{id}/cancel` | 200 | 404, 409, 503 |
 | GET | `/hello` | 200 | – |
 
 ### Business rules
@@ -65,7 +81,8 @@ All endpoints are under `/api/surprise-baskets`.
 - `totalPrice = price × quantity`. Each order gets a unique 8-character pickup code valid 24 h (`PICKUP_CODE_VALIDITY_HOURS`) and a `PENDING` payment simulation.
 - Order lifecycle: `RESERVED → PAID → COLLECTED`, or `RESERVED/PAID → CANCELLED` (stock is given back, a sold-out basket becomes available again).
 - Collect needs a `PAID` order and the right code (wrong code → **400**, expired code → **409**).
-- A cancelled basket cannot be edited. A basket with active orders cannot be cancelled. A basket that was ever ordered cannot be deleted (kept for history) → **409**, cancel it instead.
+- The buyer is the user of the token. A citizen only sees their own orders; the shop sees the orders without the pickup code.
+- A cancelled basket cannot be edited. The offer, food item and weight of a basket cannot change while it has active orders. A basket with active orders cannot be cancelled. A basket that was ever ordered cannot be deleted (kept for history) → **409**, cancel it instead.
 
 ### Errors (Problem Details, RFC 9457)
 
@@ -91,64 +108,33 @@ The docs are served under the service prefix, so the Gateway route `/api/surpris
 | Swagger UI | http://localhost:8086/api/surprise-baskets/swagger-ui.html | `http://<gateway>/api/surprise-baskets/swagger-ui.html` |
 | OpenAPI JSON | http://localhost:8086/api/surprise-baskets/v3/api-docs | `http://<gateway>/api/surprise-baskets/v3/api-docs` |
 
-`server.forward-headers-strategy=framework` makes Swagger use the Gateway URL for "Try it out". To call a secured endpoint: get a Keycloak access token, click **Authorize**, paste the token (without `Bearer `), then **Try it out**. The JWT itself is validated by the Gateway.
+`server.forward-headers-strategy=framework` makes Swagger use the Gateway URL for "Try it out". To call a secured endpoint: get a Keycloak access token, click **Authorize**, paste the token (without `Bearer `), then **Try it out**. The token is checked by the Gateway, then again by this service with the role.
 
 ## Monitoring
 
 Metrics are exposed for Prometheus at http://localhost:8086/actuator/prometheus (tagged `application=Surprise`, with latency histograms). Prometheus and Grafana run from `Backend/monitoring`; see [TOOLS_AND_PORTS.md](../../TOOLS_AND_PORTS.md) for all ports, URLs and logins.
 
-## Run locally
+## Run
 
-1. Start the database (Docker Desktop running):
-
-   ```powershell
-   docker compose up -d --wait postgres
-   ```
-
-   It listens on `127.0.0.1:5546`; it does not touch another PostgreSQL on 5432.
-
-2. Start Eureka (`Backend/eureka`): `.\mvnw.cmd spring-boot:run`
-
-3. Start the service:
-
-   ```powershell
-   $env:EUREKA_ENABLED="true"; .\mvnw.cmd spring-boot:run
-   ```
-
-4. Check: http://localhost:8761 shows `SURPRISE`, and
-
-   ```powershell
-   curl.exe -i http://localhost:8086/api/surprise-baskets/hello
-   ```
-
-### Run in Docker
+With all the other services: see [RUN_GUIDE.md](../../RUN_GUIDE.md). To run only this one from the IDE and the rest with the script:
 
 ```powershell
-docker compose up -d --build
+cd Backend
+.\start-all.ps1 -Build -Skip surprise
 ```
 
-Builds the image (multi-stage `Dockerfile`) and starts the service after the database is healthy. Inside Docker the JDBC URL uses the container name `postgres`, not `localhost`, because each container has its own `localhost`. Set `EUREKA_ENABLED=true` and `EUREKA_SERVER_URL` to register with the team Eureka.
-
-### Connect to the team Eureka (another PC on the same Wi-Fi)
-
-```powershell
-$env:EUREKA_ENABLED="true"
-$env:EUREKA_SERVER_URL="http://<eureka-pc-ip>:8761/eureka/"
-$env:SERVICE_IP="<this-pc-ip>"
-$env:SERVER_ADDRESS="0.0.0.0"
-.\mvnw.cmd spring-boot:run
-```
-
-Windows Firewall must allow inbound TCP 8086 so the Gateway can reach the service.
+Then start `SurpriseApplication`. The default settings already point to the project's databases, Keycloak, RabbitMQ and Eureka.
 
 ## Configuration
 
 | Variable | Default |
 | --- | --- |
-| `DB_URL` | `jdbc:postgresql://127.0.0.1:5546/surprise_basket_db` |
+| `DB_URL` | `jdbc:postgresql://localhost:5540/surprise_basket_db` |
 | `DB_USERNAME` / `DB_PASSWORD` | `surprise_basket` / `surprise_local_dev` (local development only) |
 | `SERVER_PORT` | `8086` |
-| `EUREKA_ENABLED` | `false` (service runs alone) |
+| `EUREKA_ENABLED` | `true` |
+| `KEYCLOAK_ISSUER_URI`, `KEYCLOAK_JWK_SET_URI`, `KEYCLOAK_TOKEN_URI` | realm `foodrescue` on `http://localhost:8180` |
+| `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USER`, `RABBITMQ_PASSWORD` | `localhost`, `5672`, `foodrescue`, `foodrescue` |
 | `EUREKA_SERVER_URL` | `http://127.0.0.1:8761/eureka/` |
 | `SERVICE_IP` | `127.0.0.1` (IP registered in Eureka) |
 | `PICKUP_CODE_VALIDITY_HOURS` | `24` |

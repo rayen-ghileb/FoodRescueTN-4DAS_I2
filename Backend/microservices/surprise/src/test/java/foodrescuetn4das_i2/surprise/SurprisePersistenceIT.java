@@ -91,7 +91,7 @@ class SurprisePersistenceIT {
 
         HttpResponse<String> loggers = client.send(HttpRequest.newBuilder(
                 URI.create(baseUrl + "/actuator/loggers")).GET().build(), HttpResponse.BodyHandlers.ofString());
-        assertThat(loggers.statusCode()).isEqualTo(404);
+        assertThat(loggers.statusCode()).isEqualTo(401);
     }
 
     @Test
@@ -104,7 +104,7 @@ class SurprisePersistenceIT {
                   AND table_name <> 'flyway_schema_history'
                 """, String.class))
                 .containsExactlyInAnyOrder("surprise_baskets", "basket_orders", "pickup_codes",
-                        "basket_descriptions", "payment_simulations");
+                        "basket_descriptions", "payment_simulations", "outbox_events");
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM flyway_schema_history WHERE success AND version = '1'", Integer.class))
                 .isEqualTo(1);
