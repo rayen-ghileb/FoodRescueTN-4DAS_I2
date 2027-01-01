@@ -1,0 +1,22 @@
+<header>
+  <strong>FoodRescue TN</strong>
+  <nav>
+    @for (link of menu; track link.path) {
+      <a [routerLink]="link.path" routerLinkActive="active">{{ link.label }}</a>
+    }
+  </nav>
+  <span class="user">
+    {{ auth.username }} ({{ auth.role }})
+    <button class="plain" (click)="auth.logout()">Log out</button>
+  </span>
+</header>
+
+<main>
+  @if (messages.current(); as message) {
+    <p class="message" [class.error]="message.error" role="status">
+      {{ message.text }}
+      <button class="plain" (click)="messages.clear()">Close</button>
+    </p>
+  }
+  <router-outlet />
+</main>

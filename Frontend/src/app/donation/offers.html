@@ -1,0 +1,106 @@
+<h1>Food offers</h1>
+
+@if (auth.is('DONOR')) {
+  <h2>Publish an offer</h2>
+  <form (ngSubmit)="publish()" #f="ngForm">
+    <label
+      >Donor
+      <select name="donor" [(ngModel)]="form.donorPartnerId" required>
+        @for (partner of donors; track partner.id) {
+          <option [value]="partner.id">{{ partner.name }}</option>
+        }
+      </select>
+    </label>
+    <label>Food <input name="name" [(ngModel)]="form.name" required /></label>
+    <label
+      >Category
+      <select name="category" [(ngModel)]="form.category">
+        <option>BAKERY</option>
+        <option>VEGETABLES</option>
+        <option>DAIRY</option>
+        <option>OTHER</option>
+      </select>
+    </label>
+    <label
+      >Quantity (kg)
+      <input type="number" name="quantity" [(ngModel)]="form.quantity" min="1" required
+    /></label>
+    <label>Address <input name="address" [(ngModel)]="form.address" required /></label>
+    <label
+      >Latitude
+      <input type="number" step="any" name="latitude" [(ngModel)]="form.latitude" required
+    /></label>
+    <label
+      >Longitude
+      <input type="number" step="any" name="longitude" [(ngModel)]="form.longitude" required
+    /></label>
+    <label
+      >Available until <input type="datetime-local" name="end" [(ngModel)]="form.end" required
+    /></label>
+    <button [disabled]="f.invalid">Publish</button>
+  </form>
+}
+
+@if (auth.is('ASSOCIATION')) {
+  <h2>What we need</h2>
+  <form>
+    <label
+      >Our association
+      <select name="association" [(ngModel)]="request.associationId">
+        @for (partner of associations; track partner.id) {
+          <option [value]="partner.id">{{ partner.name }} ({{ partner.status }})</option>
+        }
+      </select>
+    </label>
+    <label
+      >Quantity (kg) <input type="number" name="kg" [(ngModel)]="request.quantityKg" min="1"
+    /></label>
+  </form>
+}
+
+<h2>All offers</h2>
+<div class="table">
+  <table>
+    <tr>
+      <th>Donor</th>
+      <th>Food</th>
+      <th>Left</th>
+      <th>Address</th>
+      <th>Until</th>
+      <th>Status</th>
+      <th></th>
+    </tr>
+    @for (offer of offers(); track offer.id) {
+      <tr>
+        <td>{{ partnerName(offer.donorPartnerId) }}</td>
+        <td>
+          @for (item of offer.items; track item.id) {
+            <div>{{ item.name }}</div>
+          }
+        </td>
+        <td>
+          @for (item of offer.items; track item.id) {
+            <div>{{ item.quantityAvailable }} {{ item.unit }}</div>
+          }
+        </td>
+        <td>{{ offer.pickupLocation.address }}</td>
+        <td>{{ offer.pickupWindowEnd | date: 'dd/MM HH:mm' }}</td>
+        <td>{{ offer.status }}</td>
+        <td>
+          @if (offer.status === 'AVAILABLE' && auth.is('ASSOCIATION')) {
+            <button (click)="ask(offer)" [disabled]="!request.associationId">
+              Ask for {{ request.quantityKg }} kg
+            </button>
+          }
+          @if (offer.status === 'AVAILABLE' && auth.is('DONOR')) {
+            <button class="secondary" (click)="cancel(offer)">Cancel</button>
+          }
+        </td>
+      </tr>
+    } @empty {
+      <tr>
+        <td colspan="7">No offer yet.</td>
+      </tr>
+    }
+  </table>
+</div>

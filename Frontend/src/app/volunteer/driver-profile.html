@@ -1,0 +1,66 @@
+<h1>My driver profile</h1>
+
+@if (driver(); as me) {
+  <p>
+    Status: <b>{{ me.verificationStatus }}</b>. I drive up to {{ me.maxTravelKm }} km.
+  </p>
+  @if (me.verificationStatus !== 'VERIFIED') {
+    <p>An administrator must verify your profile before you receive pickups.</p>
+  }
+
+  <h2>Vehicles</h2>
+  <ul>
+    @for (vehicle of vehicles(); track vehicle.id) {
+      <li>{{ vehicle.type }}, {{ vehicle.capacityKg }} kg</li>
+    } @empty {
+      <li>No vehicle yet.</li>
+    }
+  </ul>
+  <form (ngSubmit)="addVehicle()">
+    <label>Type <input name="type" [(ngModel)]="vehicle.type" required /></label>
+    <label
+      >Capacity (kg)
+      <input type="number" name="capacity" [(ngModel)]="vehicle.capacityKg" min="1" required
+    /></label>
+    <button>Add vehicle</button>
+  </form>
+
+  <h2>Availability</h2>
+  <ul>
+    @for (slot of slots(); track slot.id) {
+      <li>
+        {{ slot.startsAt | date: 'dd/MM HH:mm' }} to {{ slot.endsAt | date: 'dd/MM HH:mm' }} ({{
+          slot.status
+        }})
+      </li>
+    } @empty {
+      <li>You are not available yet.</li>
+    }
+  </ul>
+  <form (ngSubmit)="saveAvailability()">
+    <label>From <input type="datetime-local" name="from" [(ngModel)]="from" required /></label>
+    <label>To <input type="datetime-local" name="to" [(ngModel)]="to" required /></label>
+    <button>Save</button>
+  </form>
+
+  <h2>My position</h2>
+  <form (ngSubmit)="sendLocation()">
+    <label
+      >Latitude
+      <input type="number" step="any" name="latitude" [(ngModel)]="location.latitude" required
+    /></label>
+    <label
+      >Longitude
+      <input type="number" step="any" name="longitude" [(ngModel)]="location.longitude" required
+    /></label>
+    <button>Send</button>
+  </form>
+} @else if (loaded()) {
+  <form (ngSubmit)="create()">
+    <label
+      >Maximum distance (km)
+      <input type="number" name="km" [(ngModel)]="maxTravelKm" min="1" required
+    /></label>
+    <button>Create my profile</button>
+  </form>
+}

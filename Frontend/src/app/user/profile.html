@@ -1,0 +1,33 @@
+<h1>My profile</h1>
+
+@if (user(); as me) {
+  <p>{{ me.email }}, {{ me.role }}</p>
+} @else if (loaded()) {
+  <p>Complete your profile to receive notifications.</p>
+}
+<form (ngSubmit)="save()" #f="ngForm">
+  <label>Full name <input name="fullName" [(ngModel)]="fullName" required /></label>
+  <label>Phone <input name="phone" [(ngModel)]="phone" placeholder="+21698123456" /></label>
+  <button [disabled]="f.invalid || !loaded()">Save</button>
+</form>
+
+<h2>Notifications</h2>
+<table>
+  @for (notification of notifications(); track notification.id) {
+    <tr>
+      <td>{{ notification.createdAt | date: 'dd/MM HH:mm' }}</td>
+      <td>
+        <b>{{ notification.title }}</b><br />{{ notification.message }}
+      </td>
+      <td>
+        @if (!notification.read) {
+          <button class="secondary" (click)="markRead(notification)">Mark as read</button>
+        }
+      </td>
+    </tr>
+  } @empty {
+    <tr>
+      <td>No notification.</td>
+    </tr>
+  }
+</table>

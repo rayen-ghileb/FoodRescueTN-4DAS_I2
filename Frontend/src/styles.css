@@ -1,0 +1,177 @@
+:root {
+  --green: #2e7d32;
+  --light-green: #eaf4ea;
+  --border: #d5ddd5;
+  --text: #222;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: white;
+  color: var(--text);
+  font:
+    15px/1.5 Arial,
+    Helvetica,
+    sans-serif;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  padding: 10px 24px;
+  border-bottom: 2px solid var(--green);
+}
+header strong {
+  color: var(--green);
+  font-size: 18px;
+}
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  flex: 1;
+}
+nav a {
+  color: var(--text);
+  text-decoration: none;
+  padding: 4px 0;
+}
+nav a:hover,
+nav a.active {
+  color: var(--green);
+}
+nav a.active {
+  border-bottom: 2px solid var(--green);
+}
+
+main {
+  max-width: 1050px;
+  margin: 0 auto;
+  padding: 16px 24px 48px;
+}
+h1 {
+  font-size: 24px;
+  margin: 8px 0 16px;
+}
+h2 {
+  font-size: 18px;
+  margin: 28px 0 8px;
+  color: var(--green);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th,
+td {
+  text-align: left;
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+th {
+  background: var(--light-green);
+}
+.table {
+  overflow-x: auto;
+}
+
+form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+label {
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+}
+input,
+select {
+  padding: 6px 8px;
+  border: 1px solid #aab5aa;
+  font: inherit;
+  min-width: 0;
+}
+input[type='number'] {
+  width: 110px;
+}
+input[type='checkbox'] {
+  align-self: flex-start;
+  margin: 8px 0;
+}
+
+button {
+  padding: 6px 12px;
+  border: 1px solid var(--green);
+  background: var(--green);
+  color: white;
+  font: inherit;
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+button.secondary {
+  background: white;
+  color: var(--green);
+}
+button.plain {
+  border: 0;
+  background: none;
+  color: var(--green);
+  text-decoration: underline;
+  padding: 0 4px;
+}
+td button {
+  margin: 0 4px 4px 0;
+}
+:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.message {
+  padding: 8px 12px;
+  background: var(--light-green);
+  border-left: 4px solid var(--green);
+}
+.message.error {
+  background: #fdecea;
+  border-color: #b3261e;
+}
+.totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px;
+}
+.totals b {
+  display: block;
+  font-size: 24px;
+}
+.charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 32px;
+}
+.chart {
+  position: relative;
+  height: 260px;
+}
+.map {
+  height: 300px;
+  border: 1px solid var(--border);
+  margin: 8px 0;
+}
+code {
+  font-size: 17px;
+}
