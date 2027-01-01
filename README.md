@@ -4,7 +4,26 @@ FoodRescue TN is a distributed web platform designed to reduce food waste in Tun
 
 The platform also supports discounted **surprise baskets**, allowing citizens to reserve unsold food from participating businesses instead of letting it go to waste.
 
-> **Project status:** The repository currently contains the initial Spring Boot microservice projects and technical design. The API contracts and infrastructure described below are the approved/proposed target design and should not be read as evidence that every endpoint has already been implemented.
+## Quick start
+
+With Docker Desktop running:
+
+```powershell
+cd Backend
+docker compose up -d --build --wait
+```
+
+Then open the application, http://localhost:4200, or the Swagger of the services, http://localhost:8090/swagger-ui.html. Test accounts: `admin`, `donor`, `association`, `driver`, `citizen`, password `demo`. Ports, tests of each service and demonstrations: **[run and test guide](Backend/RUN_GUIDE.md)**.
+
+> **Project status:** the seven microservices, Eureka, the Gateway, Keycloak and RabbitMQ work together, with an Angular front end ([demonstration steps](Frontend/README.md#demonstration)).
+
+## Changes since Checkpoint 1
+
+- **Impact Analytics is the shared microservice** and is written in Python with FastAPI. User & Notification is now an individual microservice.
+- Impact uses pre-computed PostgreSQL tables instead of a Redis cache.
+- Surprise Basket uses PostgreSQL.
+- A match uses the governorate of the donor, and drivers are found by their distance to the pickup point.
+- No Config Server: each service reads its settings from environment variables, set in `docker-compose.yml`.
 
 ## Core capabilities
 
@@ -40,12 +59,12 @@ Spring Cloud API Gateway
         +--> Donation Offer -------- MongoDB
         +--> Matching & Pickup ------ PostgreSQL + PostGIS
         +--> Partner Registry ------- PostgreSQL
-        +--> Impact Analytics -------- PostgreSQL + Redis cache
+        +--> Impact Analytics -------- PostgreSQL (FastAPI, shared by the team)
         +--> Volunteer Driver ------- PostgreSQL
-        +--> Surprise Basket --------- MongoDB
+        +--> Surprise Basket --------- PostgreSQL
         +--> User + Notification ---- PostgreSQL
 
-Shared infrastructure: Eureka, Config Server, Keycloak, RabbitMQ, Docker Compose
+Shared infrastructure: Eureka, Keycloak, RabbitMQ, Docker Compose
 ```
 
 ### Services
@@ -55,9 +74,9 @@ Shared infrastructure: Eureka, Config Server, Keycloak, RabbitMQ, Docker Compose
 | **Donation Offer** | Surplus offers, food items, stock, photos, pickup locations, and reservations | MongoDB |
 | **Matching & Pickup** | Geographic charity matching, pickup lifecycle, status history, and driver assignment | PostgreSQL + PostGIS |
 | **Partner Registry & Trust** | Partner profiles, branches, verification, food-safety checks, and reviews | PostgreSQL |
-| **Impact Analytics** | Event ledger, conversion factors, aggregates, reports, and demand forecasts | PostgreSQL + Redis |
+| **Impact Analytics** | Event ledger, conversion factors, aggregates, reports, and demand forecasts (FastAPI, shared by the team) | PostgreSQL |
 | **Volunteer Driver** | Driver profiles, vehicles, availability, locations, and reviews | PostgreSQL |
-| **Surprise Basket Marketplace** | Basket listings, orders, pickup codes, and simulated payment | MongoDB |
+| **Surprise Basket Marketplace** | Basket listings, orders, pickup codes, and simulated payment | PostgreSQL |
 | **Common User + Notification** | Application profiles, preferences, notifications, delivery attempts, and device tokens | PostgreSQL; Keycloak owns credentials |
 
 The current backend directories are under [`Backend/microservices`](Backend/microservices):
@@ -68,8 +87,9 @@ The current backend directories are under [`Backend/microservices`](Backend/micr
 - [`impact`](Backend/microservices/impact)
 - [`volunteer`](Backend/microservices/volunteer)
 - [`surprise`](Backend/microservices/surprise)
+- [`user`](Backend/microservices/user)
 
-The shared User + Notification service, API Gateway, Eureka, Config Server, Keycloak realm, RabbitMQ topology, and Angular frontend are part of the target design and are not yet represented as complete applications in this repository.
+The API Gateway and Eureka are in [`Backend/gateway`](Backend/gateway) and [`Backend/eureka-server`](Backend/eureka-server), the Keycloak realm in [`Documentation/Keycloak`](Documentation/Keycloak).
 
 ## Communication model
 
@@ -116,64 +136,71 @@ The Donation Offer service is the only owner of food stock and reservations. Oth
 
 ## API overview
 
-Requests are intended to enter through the API Gateway. The following endpoints are the documented contracts; they are currently proposed and not yet Swagger-verified.
+Requests enter through the API Gateway. These are the main endpoints; Swagger has the complete list.
 
 | Service | Endpoints |
 | --- | --- |
 | Donation Offer | `POST /api/offers`, `GET /api/offers/{id}`, `POST /api/offers/{id}/reservations`, `POST /api/reservations/{id}/release` |
 | Matching & Pickup | `POST /api/matches`, `POST /api/pickups/{id}/assign`, `PATCH /api/pickups/{id}/status`, `GET /api/pickups?driverId=` |
-| Partner Registry | `POST /api/partners`, `GET /api/partners/{id}`, `PATCH /api/partners/{id}/verification`, `POST /api/partners/{id}/reviews` |
-| Impact Analytics | `GET /api/impact/summary`, `GET /api/impact/governorates/{id}`, `GET /api/impact/forecast?month=`, `GET /api/impact/reports?period=` |
+| Partner Registry | `POST /api/partners`, `GET /api/partners/{id}`, `PATCH /api/partners/{id}/status`, `GET /api/partners/{id}/eligibility` |
+| Impact Analytics | `GET /api/impact/summary`, `GET /api/impact/governorates/{id}`, `GET /api/impact/leaderboard`, `GET /api/impact/forecast?month=`, `GET /api/impact/reports?period=` |
 | Volunteer Driver | `POST /api/drivers`, `GET /api/drivers/{id}`, `PUT /api/drivers/{id}/availability`, `GET /api/drivers/available?lat=&lng=` |
-| Surprise Basket | `GET /api/baskets?governorate=`, `POST /api/orders`, `GET /api/orders/{id}`, `POST /api/orders/{id}/collect` |
-| User + Notification | `GET /api/users/me`, `PATCH /api/users/me`, `GET /api/notifications`, `PATCH /api/notifications/{id}/read` |
+| Surprise Basket | `GET /api/surprise-baskets?governorate=`, `POST /api/surprise-baskets/orders`, `GET /api/surprise-baskets/orders/{id}`, `POST /api/surprise-baskets/orders/{id}/collect` |
+| User + Notification | `GET /api/users/me`, `PUT /api/users/me`, `GET /api/notifications`, `PATCH /api/notifications/{id}/read` |
 
 Expected error semantics include `401` for unauthenticated requests, `403` for forbidden operations, `404` for missing resources, `409` for stock or state conflicts, and `503` when a critical dependency is unavailable.
 
 ## Technology stack
 
-- Java 17
+- Java 17, and Python 3.12 with FastAPI for Impact Analytics
 - Spring Boot and Spring Cloud
 - Spring MVC/WebFlux, Spring Data JPA/JDBC/R2DBC, REST/OpenFeign, and Springdoc OpenAPI
 - Spring Modulith where applicable
-- PostgreSQL, PostGIS, MongoDB, and Redis
+- PostgreSQL, PostGIS, and MongoDB
 - RabbitMQ for event-driven communication
 - Keycloak with OAuth2/JWT and role-based access control
-- Eureka service discovery and Spring Cloud Config
+- Eureka service discovery
 - Angular frontend
 - Docker and Docker Compose
 - Maven Wrapper for each backend service
 
 ## Running a backend service
 
-Each service is an independent Maven/Spring Boot application. From a service directory:
+Each service is an independent Maven/Spring Boot application, except Impact Analytics, which uses Python ([how to run it](Backend/microservices/impact/README.md)). From a service directory:
 
 ```powershell
 cd Backend\microservices\donation
 .\mvnw.cmd spring-boot:run
 ```
 
-Replace `donation` with `matching`, `partner`, `impact`, `volunteer`, or `surprise` as needed. To run the tests for an individual service:
+Replace `donation` with `matching`, `partner`, `volunteer`, or `surprise` as needed. To run the tests for an individual service:
 
 ```powershell
 .\mvnw.cmd test
 ```
 
-The `donation` and `matching` modules currently include a local `compose.yaml` for PostgreSQL and Redis development dependencies. Full multi-service startup through the planned shared Docker Compose environment is still to be completed.
+They need the databases, Keycloak and RabbitMQ of `Backend/docker-compose.yml`. To develop one service while the others run, see the [run guide](Backend/RUN_GUIDE.md#5-develop-one-service-in-the-ide).
 
 ## Project organization
 
 ```text
 .
 ├── Backend/
+│   ├── docker-compose.yml
+│   ├── eureka-server/
+│   ├── gateway/
 │   └── microservices/
 │       ├── donation/
 │       ├── matching/
 │       ├── partner/
 │       ├── impact/
 │       ├── volunteer/
-│       └── surprise/
+│       ├── surprise/
+│       └── user/
+├── Frontend/              Angular application
 ├── Documentation/
+│   ├── Keycloak/          realm export
+│   ├── Postman/           collection of the complete scenario
 │   ├── Diagrams/
 │   ├── Presentation/
 │   ├── FoodRescue_TN.pdf
@@ -186,14 +213,14 @@ The `donation` and `matching` modules currently include a local `compose.yaml` f
 
 ## Documentation
 
-- [Technical design report](Documentation/FoodRescue_TN.pdf)
+- [Technical design report](Documentation/FoodRescue_TN-1.pdf)
 - [API contracts, version 2](Documentation/FoodRescue_TN_API_Contracts_V2.pdf)
-- [Technical specification outline](Documentation/specification-outline.pdf)
+- [Technical specification outline](Documentation/specifications-outline.pdf)
 - [Microservices architecture](Documentation/Overall-microservices-architecture.pdf)
 - [Service dependencies](Documentation/Overall-Service-Dependencies.pdf)
 - [Use-case diagram](Documentation/Diagrams/FoodRescue_TN_Use_Case_Diagram_Clean.pdf)
 - [Seven service diagrams](Documentation/Diagrams/FoodRescue_TN_All_7_Readable_Diagrams_FIXED.pdf)
-- [Project presentation](Documentation/Presentation/Presentation_MiniProject_AWD_2026_2027_EN.pptx)
+- [Project presentation](Documentation/Presentation)
 
 ## Development methodology
 
