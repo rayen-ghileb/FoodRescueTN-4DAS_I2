@@ -4,6 +4,7 @@ import esprit.tn.donationofferservice.dto.OfferRequest;
 import esprit.tn.donationofferservice.dto.PhotoRequest;
 import esprit.tn.donationofferservice.exception.ConflictException;
 import esprit.tn.donationofferservice.exception.ResourceNotFoundException;
+import esprit.tn.donationofferservice.messaging.OfferEventPublisher;
 import esprit.tn.donationofferservice.model.*;
 import esprit.tn.donationofferservice.repository.DonationOfferRepository;
 import esprit.tn.donationofferservice.repository.StockReservationRepository;
@@ -21,15 +22,21 @@ public class DonationOfferService {
 
     private final DonationOfferRepository offerRepository;
     private final StockReservationRepository reservationRepository;
+    private final DonorVerifier donorVerifier;
+    private final OfferEventPublisher events;
 
     public DonationOffer create(OfferRequest request) {
         validatePickupWindow(request);
+        donorVerifier.check(request.donorPartnerId());
+
         DonationOffer offer = new DonationOffer();
         offer.setId(UUID.randomUUID().toString());
         offer.setDonorPartnerId(request.donorPartnerId());
         applyRequest(offer, request);
         offer.setStatus(OfferStatus.AVAILABLE);
-        return offerRepository.save(offer);
+        offer = offerRepository.save(offer);
+        events.published(offer);
+        return offer;
     }
 
     public DonationOffer getById(String id) {
