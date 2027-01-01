@@ -1,6 +1,7 @@
 package foodrescuetn4das_i2.surprise.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
@@ -19,6 +20,18 @@ public record BasketRequest(
                 example = "3fa85f64-5717-4562-b3fc-2c963f66afa6")
         @NotNull(message = "offerId is required")
         UUID offerId,
+
+        @Schema(description = "Food item of that offer, measured in kg", example = "0b1f6f0e-5c1d-4c7e-9f57-3f2d0b7e9a11")
+        @NotBlank(message = "foodItemId is required")
+        @Size(max = 64, message = "foodItemId must be at most 64 characters")
+        String foodItemId,
+
+        @Schema(description = "Kilograms of food in one basket", example = "1.5")
+        @NotNull(message = "weightKg is required")
+        @DecimalMin(value = "0.1", message = "weightKg must be at least 0.1")
+        @DecimalMax(value = "50", message = "weightKg must be at most 50")
+        @Digits(integer = 2, fraction = 3, message = "weightKg must have at most 3 decimals")
+        BigDecimal weightKg,
 
         @Schema(example = "Bakery evening basket")
         @NotBlank(message = "name is required")

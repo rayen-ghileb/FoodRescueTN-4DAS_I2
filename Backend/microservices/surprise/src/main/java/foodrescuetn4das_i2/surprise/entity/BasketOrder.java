@@ -27,6 +27,10 @@ public class BasketOrder {
     @Column(name = "buyer_user_id", nullable = false)
     private UUID buyerUserId;
 
+    // Reservation held in the Donation service.
+    @Column(name = "reservation_id", length = 64)
+    private String reservationId;
+
     @Column(nullable = false)
     private Integer quantity;
 
@@ -57,6 +61,14 @@ public class BasketOrder {
 
     public void setBuyerUserId(UUID buyerUserId) {
         this.buyerUserId = buyerUserId;
+    }
+
+    public String getReservationId() {
+        return reservationId;
+    }
+
+    public void setReservationId(String reservationId) {
+        this.reservationId = reservationId;
     }
 
     public Integer getQuantity() {

@@ -2,15 +2,16 @@
 FROM maven:3.9.11-eclipse-temurin-17 AS build
 WORKDIR /app
 COPY pom.xml .
-RUN mvn -q dependency:go-offline
 COPY src ./src
-RUN mvn -q -DskipTests package
+# The Maven cache is shared by all the services, so each library is downloaded once.
+RUN --mount=type=cache,target=/root/.m2,sharing=locked mvn -q -B -DskipTests package && cp target/*.jar app.jar
 
 # ---- Run stage: only the JRE and the jar ----
-FROM eclipse-temurin:17-jre
+FROM eclipse-temurin:17-jre-alpine
 WORKDIR /app
-RUN useradd --system --uid 1001 surprise
-COPY --from=build /app/target/Surprise-0.0.1-SNAPSHOT.jar app.jar
-USER surprise
+RUN adduser -S -u 1001 app && mkdir /data && chown app /data
+COPY --from=build /app/app.jar app.jar
+USER app
 EXPOSE 8086
-ENTRYPOINT ["java", "-jar", "/app/app.jar"]
+# The service registers in Eureka with the address of its container.
+ENTRYPOINT ["sh", "-c", "export SERVICE_IP=${SERVICE_IP:-$(hostname -i | cut -d' ' -f1)}; exec java -jar app.jar"]

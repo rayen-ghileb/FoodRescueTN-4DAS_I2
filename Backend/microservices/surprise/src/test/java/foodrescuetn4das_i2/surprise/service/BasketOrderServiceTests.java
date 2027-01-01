@@ -13,6 +13,11 @@ import foodrescuetn4das_i2.surprise.entity.SurpriseBasket;
 import foodrescuetn4das_i2.surprise.exception.BusinessRuleException;
 import foodrescuetn4das_i2.surprise.exception.InvalidPickupCodeException;
 import foodrescuetn4das_i2.surprise.exception.ResourceNotFoundException;
+import foodrescuetn4das_i2.surprise.exception.ServiceUnavailableException;
+import foodrescuetn4das_i2.surprise.messaging.BasketCollected;
+import foodrescuetn4das_i2.surprise.messaging.EventOutbox;
+import foodrescuetn4das_i2.surprise.security.CurrentUser;
+import org.mockito.ArgumentCaptor;
 import foodrescuetn4das_i2.surprise.repository.BasketOrderRepository;
 import foodrescuetn4das_i2.surprise.repository.PaymentSimulationRepository;
 import foodrescuetn4das_i2.surprise.repository.PickupCodeRepository;
@@ -29,6 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -40,8 +46,13 @@ class BasketOrderServiceTests {
     private final BasketOrderRepository orderRepository = mock(BasketOrderRepository.class);
     private final PickupCodeRepository pickupCodeRepository = mock(PickupCodeRepository.class);
     private final PaymentSimulationRepository paymentRepository = mock(PaymentSimulationRepository.class);
+    private final DonationStockService donationStock = mock(DonationStockService.class);
+    private final EventOutbox eventOutbox = mock(EventOutbox.class);
+    private final CurrentUser citizen = new CurrentUser(UUID.randomUUID(), false, false);
+    private final CurrentUser shop = new CurrentUser(UUID.randomUUID(), false, true);
     private final BasketOrderService service = new BasketOrderService(
-            basketRepository, orderRepository, pickupCodeRepository, paymentRepository, 24);
+            basketRepository, orderRepository, pickupCodeRepository, paymentRepository,
+            donationStock, eventOutbox, 24);
 
     private final UUID basketId = UUID.randomUUID();
     private SurpriseBasket basket;
@@ -67,7 +78,7 @@ class BasketOrderServiceTests {
 
     @Test
     void createReservesStockComputesTotalAndGeneratesPickupCode() {
-        OrderResponse order = service.create(new OrderRequest(basketId, UUID.randomUUID(), 2));
+        OrderResponse order = service.create(new OrderRequest(basketId, 2), citizen);
 
         assertThat(order.status()).isEqualTo(OrderStatus.RESERVED);
         assertThat(order.totalPrice()).isEqualByComparingTo("15.00");
@@ -79,7 +90,7 @@ class BasketOrderServiceTests {
 
     @Test
     void lastBasketsMarkTheBasketSoldOut() {
-        service.create(new OrderRequest(basketId, UUID.randomUUID(), 3));
+        service.create(new OrderRequest(basketId, 3), citizen);
 
         assertThat(basket.getQuantityAvailable()).isZero();
         assertThat(basket.getStatus()).isEqualTo(BasketStatus.SOLD_OUT);
@@ -87,7 +98,7 @@ class BasketOrderServiceTests {
 
     @Test
     void refusesToOversell() {
-        assertThatThrownBy(() -> service.create(new OrderRequest(basketId, UUID.randomUUID(), 4)))
+        assertThatThrownBy(() -> service.create(new OrderRequest(basketId, 4), citizen))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("Only 3");
         assertThat(basket.getQuantityAvailable()).isEqualTo(3);
@@ -98,7 +109,7 @@ class BasketOrderServiceTests {
     void refusesACancelledBasket() {
         basket.setStatus(BasketStatus.CANCELLED);
 
-        assertThatThrownBy(() -> service.create(new OrderRequest(basketId, UUID.randomUUID(), 1)))
+        assertThatThrownBy(() -> service.create(new OrderRequest(basketId, 1), citizen))
                 .isInstanceOf(BusinessRuleException.class);
     }
 
@@ -107,7 +118,7 @@ class BasketOrderServiceTests {
         UUID unknown = UUID.randomUUID();
         when(basketRepository.findByIdForUpdate(unknown)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.create(new OrderRequest(unknown, UUID.randomUUID(), 1)))
+        assertThatThrownBy(() -> service.create(new OrderRequest(unknown, 1), citizen))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 
@@ -115,7 +126,7 @@ class BasketOrderServiceTests {
     void payThenCollectWithTheRightCode() {
         BasketOrder order = existingOrder(OrderStatus.RESERVED, "K7Q2M9XA");
 
-        assertThat(service.pay(order.getId()).status()).isEqualTo(OrderStatus.PAID);
+        assertThat(service.pay(order.getId(), citizen).status()).isEqualTo(OrderStatus.PAID);
         OrderResponse collected = service.collect(order.getId(), new CollectRequest("k7q2m9xa"));
 
         assertThat(collected.status()).isEqualTo(OrderStatus.COLLECTED);
@@ -146,7 +157,7 @@ class BasketOrderServiceTests {
         basket.setStatus(BasketStatus.SOLD_OUT);
         BasketOrder order = existingOrder(OrderStatus.PAID, "K7Q2M9XA");
 
-        assertThat(service.cancel(order.getId()).status()).isEqualTo(OrderStatus.CANCELLED);
+        assertThat(service.cancel(order.getId(), citizen).status()).isEqualTo(OrderStatus.CANCELLED);
         assertThat(basket.getQuantityAvailable()).isEqualTo(2);
         assertThat(basket.getStatus()).isEqualTo(BasketStatus.AVAILABLE);
     }
@@ -155,13 +166,77 @@ class BasketOrderServiceTests {
     void aCollectedOrderCannotBeCancelled() {
         BasketOrder order = existingOrder(OrderStatus.COLLECTED, "K7Q2M9XA");
 
-        assertThatThrownBy(() -> service.cancel(order.getId())).isInstanceOf(BusinessRuleException.class);
+        assertThatThrownBy(() -> service.cancel(order.getId(), citizen)).isInstanceOf(BusinessRuleException.class);
+    }
+
+    @Test
+    void createReservesTheKilogramsInTheDonationService() {
+        linkBasketToStock();
+        when(donationStock.reserve(eq(basket.getOfferId()), eq("item-1"), any(), any())).thenReturn("reservation-1");
+
+        service.create(new OrderRequest(basketId, 2), citizen);
+
+        ArgumentCaptor<BigDecimal> kilograms = ArgumentCaptor.forClass(BigDecimal.class);
+        verify(donationStock).reserve(any(), any(), kilograms.capture(), any());
+        assertThat(kilograms.getValue()).isEqualByComparingTo("3.0");
+    }
+
+    @Test
+    void noOrderWhenTheDonationServiceIsDown() {
+        linkBasketToStock();
+        when(donationStock.reserve(any(), any(), any(), any()))
+                .thenThrow(new ServiceUnavailableException("down", null));
+
+        assertThatThrownBy(() -> service.create(new OrderRequest(basketId, 1), citizen))
+                .isInstanceOf(ServiceUnavailableException.class);
+    }
+
+    @Test
+    void cancelReleasesTheReservation() {
+        BasketOrder order = existingOrder(OrderStatus.PAID, "K7Q2M9XA");
+        order.setReservationId("reservation-1");
+
+        service.cancel(order.getId(), citizen);
+
+        verify(donationStock).release("reservation-1");
+    }
+
+    @Test
+    void collectPublishesTheFoodSaved() {
+        linkBasketToStock();
+        BasketOrder order = existingOrder(OrderStatus.PAID, "K7Q2M9XA");
+
+        service.collect(order.getId(), new CollectRequest("K7Q2M9XA"));
+
+        ArgumentCaptor<BasketCollected> event = ArgumentCaptor.forClass(BasketCollected.class);
+        verify(eventOutbox).add(event.capture());
+        assertThat(event.getValue().foodKg()).isEqualByComparingTo("3.0");
+        assertThat(event.getValue().orderId()).isEqualTo(order.getId());
+        assertThat(event.getValue().donorPartnerId()).isEqualTo("1");
+    }
+
+    @Test
+    void theShopDoesNotSeeThePickupCodeAndOtherCitizensDoNotSeeTheOrder() {
+        BasketOrder order = existingOrder(OrderStatus.PAID, "K7Q2M9XA");
+
+        assertThat(service.findById(order.getId(), citizen).pickupCode()).isEqualTo("K7Q2M9XA");
+        assertThat(service.findById(order.getId(), shop).pickupCode()).isNull();
+        CurrentUser other = new CurrentUser(UUID.randomUUID(), false, false);
+        assertThatThrownBy(() -> service.findById(order.getId(), other)).isInstanceOf(ResourceNotFoundException.class);
+        assertThatThrownBy(() -> service.pay(order.getId(), other)).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    private void linkBasketToStock() {
+        basket.setOfferId(UUID.randomUUID());
+        basket.setFoodItemId("item-1");
+        basket.setWeightKg(new BigDecimal("1.5"));
+        basket.setDonorPartnerId("1");
     }
 
     private BasketOrder existingOrder(OrderStatus status, String codeValue) {
         BasketOrder order = mockableOrder();
         order.setSurpriseBasket(basket);
-        order.setBuyerUserId(UUID.randomUUID());
+        order.setBuyerUserId(citizen.id());
         order.setQuantity(2);
         order.setTotalPrice(new BigDecimal("15.00"));
         order.setStatus(status);
@@ -187,6 +262,7 @@ class BasketOrderServiceTests {
             }
         };
         when(orderRepository.findById(id)).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdate(id)).thenReturn(Optional.of(order));
         return order;
     }
 }

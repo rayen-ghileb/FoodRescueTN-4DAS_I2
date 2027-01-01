@@ -1,0 +1,48 @@
+<h1>{{ auth.is('CITIZEN') ? 'My orders' : 'Orders to hand over' }}</h1>
+
+<div class="table">
+  <table>
+    <tr>
+      <th>Basket</th>
+      <th>Quantity</th>
+      <th>Total</th>
+      <th>Status</th>
+      <th>Pickup code</th>
+      <th></th>
+    </tr>
+    @for (order of orders(); track order.id) {
+      <tr>
+        <td>{{ order.basketName }}</td>
+        <td>{{ order.quantity }}</td>
+        <td>{{ order.totalPrice | number: '1.2-2' }} TND</td>
+        <td>{{ order.status }}</td>
+        @if (auth.is('CITIZEN')) {
+          <td>
+            @if (order.status === 'PAID') {
+              <code>{{ order.pickupCode }}</code>
+            }
+          </td>
+          <td>
+            @if (order.status === 'RESERVED') {
+              <button (click)="pay(order)">Pay</button>
+            }
+            @if (order.status === 'RESERVED' || order.status === 'PAID') {
+              <button class="secondary" (click)="cancel(order)">Cancel</button>
+            }
+          </td>
+        } @else {
+          <td colspan="2">
+            @if (order.status === 'PAID') {
+              <input #code aria-label="Code given by the citizen" size="10" />
+              <button (click)="collect(order, code.value)">Check the code</button>
+            }
+          </td>
+        }
+      </tr>
+    } @empty {
+      <tr>
+        <td colspan="6">No order yet.</td>
+      </tr>
+    }
+  </table>
+</div>

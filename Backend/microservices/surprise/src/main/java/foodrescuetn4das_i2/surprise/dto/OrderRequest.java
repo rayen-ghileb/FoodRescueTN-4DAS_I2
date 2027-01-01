@@ -14,11 +14,6 @@ public record OrderRequest(
         @NotNull(message = "basketId is required")
         UUID basketId,
 
-        @Schema(description = "Citizen id (owned by the User service)",
-                example = "7c9e6679-7425-40de-944b-e07fc1f90ae7")
-        @NotNull(message = "buyerUserId is required")
-        UUID buyerUserId,
-
         @Schema(example = "2")
         @NotNull(message = "quantity is required")
         @Min(value = 1, message = "quantity must be at least 1")

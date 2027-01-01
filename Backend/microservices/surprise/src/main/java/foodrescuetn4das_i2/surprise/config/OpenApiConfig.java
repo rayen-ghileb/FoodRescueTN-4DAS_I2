@@ -5,6 +5,8 @@ import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
+import io.swagger.v3.oas.models.responses.ApiResponse;
+import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -12,6 +14,17 @@ import org.springframework.context.annotation.Configuration;
 public class OpenApiConfig {
 
     public static final String BEARER_AUTH = "bearerAuth";
+
+    /** The errors every secured endpoint can return. */
+    @Bean
+    public OpenApiCustomizer securityResponses() {
+        return document -> document.getPaths().values().stream()
+                .flatMap(path -> path.readOperations().stream())
+                .filter(operation -> operation.getSecurity() == null || !operation.getSecurity().isEmpty())
+                .forEach(operation -> operation.getResponses()
+                        .addApiResponse("401", new ApiResponse().description("Missing, invalid or expired token"))
+                        .addApiResponse("403", new ApiResponse().description("The token does not have the required role")));
+    }
 
     @Bean
     public OpenAPI surpriseOpenApi() {

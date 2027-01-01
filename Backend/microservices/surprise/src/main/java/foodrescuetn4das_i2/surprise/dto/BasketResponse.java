@@ -9,6 +9,8 @@ import java.util.UUID;
 public record BasketResponse(
         UUID id,
         UUID offerId,
+        String foodItemId,
+        BigDecimal weightKg,
         String name,
         BigDecimal price,
         Integer quantityAvailable,
@@ -20,6 +22,8 @@ public record BasketResponse(
         return new BasketResponse(
                 basket.getId(),
                 basket.getOfferId(),
+                basket.getFoodItemId(),
+                basket.getWeightKg(),
                 basket.getName(),
                 basket.getPrice(),
                 basket.getQuantityAvailable(),
