@@ -1,6 +1,4 @@
-target/
-data/
-.idea/
-.mvn/
-*.iml
-.env
+target
+.idea
+eureka-server
+monitoring

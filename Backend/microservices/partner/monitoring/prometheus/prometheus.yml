@@ -1,0 +1,9 @@
+global:
+  scrape_interval: 10s
+scrape_configs:
+  - job_name: foodrescue
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['partner-service:8083']
+        labels:
+          service: partner-service

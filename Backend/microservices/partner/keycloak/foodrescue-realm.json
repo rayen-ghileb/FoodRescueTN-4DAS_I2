@@ -1,0 +1,81 @@
+{
+  "realm": "foodrescue",
+  "enabled": true,
+  "roles": {
+    "realm": [
+      {
+        "name": "ADMIN"
+      },
+      {
+        "name": "DONOR"
+      },
+      {
+        "name": "CITIZEN"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "postman",
+      "publicClient": true,
+      "directAccessGrantsEnabled": true,
+      "enabled": true
+    }
+  ],
+  "users": [
+    {
+      "username": "admin",
+      "enabled": true,
+      "email": "admin@foodrescue.tn",
+      "emailVerified": true,
+      "firstName": "Admin",
+      "lastName": "Demo",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "admin",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ADMIN"
+      ]
+    },
+    {
+      "username": "donor",
+      "enabled": true,
+      "email": "donor@foodrescue.tn",
+      "emailVerified": true,
+      "firstName": "Donor",
+      "lastName": "Demo",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "donor",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "DONOR"
+      ]
+    },
+    {
+      "username": "citizen",
+      "enabled": true,
+      "email": "citizen@foodrescue.tn",
+      "emailVerified": true,
+      "firstName": "Citizen",
+      "lastName": "Demo",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "citizen",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "CITIZEN"
+      ]
+    }
+  ]
+}
