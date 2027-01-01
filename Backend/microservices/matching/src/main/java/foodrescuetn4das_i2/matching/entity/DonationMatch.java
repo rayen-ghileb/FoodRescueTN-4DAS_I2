@@ -24,8 +24,23 @@ public class DonationMatch {
     @Column(nullable = false)
     private UUID offerId;
 
-    @Column(nullable = false)
-    private UUID associationId;
+    // Partner Registry id
+    @Column(nullable = false, length = 64)
+    private String associationId;
+
+    // Copied from the offer and its donor when the match is created
+    @Column(length = 64)
+    private String donorPartnerId;
+    @Column(length = 50)
+    private String governorate;
+    @Column(length = 100)
+    private String foodCategory;
+    private Double pickupLatitude;
+    private Double pickupLongitude;
+
+    // Stock held in the Donation service
+    @Column(length = 64)
+    private String reservationId;
 
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal quantityKg;
@@ -48,8 +63,20 @@ public class DonationMatch {
     public UUID getOfferId() { return offerId; }
     public void setOfferId(UUID offerId) { this.offerId = offerId; }
 
-    public UUID getAssociationId() { return associationId; }
-    public void setAssociationId(UUID associationId) { this.associationId = associationId; }
+    public String getDonorPartnerId() { return donorPartnerId; }
+    public void setDonorPartnerId(String donorPartnerId) { this.donorPartnerId = donorPartnerId; }
+    public String getGovernorate() { return governorate; }
+    public void setGovernorate(String governorate) { this.governorate = governorate; }
+    public String getFoodCategory() { return foodCategory; }
+    public void setFoodCategory(String foodCategory) { this.foodCategory = foodCategory; }
+    public Double getPickupLatitude() { return pickupLatitude; }
+    public void setPickupLatitude(Double pickupLatitude) { this.pickupLatitude = pickupLatitude; }
+    public Double getPickupLongitude() { return pickupLongitude; }
+    public void setPickupLongitude(Double pickupLongitude) { this.pickupLongitude = pickupLongitude; }
+    public String getReservationId() { return reservationId; }
+    public void setReservationId(String reservationId) { this.reservationId = reservationId; }
+    public String getAssociationId() { return associationId; }
+    public void setAssociationId(String associationId) { this.associationId = associationId; }
 
     public BigDecimal getQuantityKg() { return quantityKg; }
     public void setQuantityKg(BigDecimal quantityKg) { this.quantityKg = quantityKg; }

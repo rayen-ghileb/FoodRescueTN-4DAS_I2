@@ -7,6 +7,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import java.util.UUID;
 
 @RestController
@@ -20,7 +22,7 @@ public class AssignmentController {
     @Operation(summary = "Cancel active assignment to permit reassignment")
     @ApiResponses({@ApiResponse(responseCode = "200", description = "Assignment cancelled"), @ApiResponse(responseCode = "404", description = "Assignment not found"), @ApiResponse(responseCode = "409", description = "Assignment cannot be cancelled")})
     public PickupController.AssignmentResponse cancel(@PathVariable UUID id,
-             @RequestHeader(value = "X-Actor-Id", required = false) String actor) {
-        return PickupController.AssignmentResponse.from(service.cancelAssignment(id, actor));
+             @AuthenticationPrincipal Jwt user) {
+        return PickupController.AssignmentResponse.from(service.cancelAssignment(id, Actor.name(user)));
     }
 }
