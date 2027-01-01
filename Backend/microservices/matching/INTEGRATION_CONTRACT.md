@@ -1,5 +1,7 @@
 # Matching & Pickup — future integration contracts
 
+> **Done.** This was the plan before the integration. The current state is in [README.md](README.md).
+
 **Standalone milestone:** implemented locally. These interfaces require agreement and test credentials from the other service owners before integration.
 
 | Direction | Recommended synchronous contract | Needed response | Failure handling |

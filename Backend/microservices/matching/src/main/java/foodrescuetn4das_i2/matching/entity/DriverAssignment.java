@@ -28,6 +28,10 @@ public class DriverAssignment {
     @Column(nullable = false)
     private UUID driverId;
 
+    // Availability slot booked in the Volunteer service, and Keycloak id of the driver
+    private UUID slotId;
+    private UUID driverUserId;
+
     @Column(nullable = false)
     private LocalDateTime assignedAt;
 
@@ -48,4 +52,8 @@ public class DriverAssignment {
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+    public UUID getSlotId() { return slotId; }
+    public void setSlotId(UUID slotId) { this.slotId = slotId; }
+    public UUID getDriverUserId() { return driverUserId; }
+    public void setDriverUserId(UUID driverUserId) { this.driverUserId = driverUserId; }
 }
