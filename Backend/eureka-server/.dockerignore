@@ -1,3 +1,6 @@
-**
-!target/
-!target/eureka-server-0.0.1-SNAPSHOT.jar
+target/
+data/
+.idea/
+.mvn/
+*.iml
+.env

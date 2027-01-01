@@ -70,7 +70,7 @@ For one service only, use `Start-Service.ps1 -Service Eureka`, `-Service Gateway
 | Matching | `/api/matching/**`, `/api/matches/**`, `/api/pickups/**`, `/api/assignments/**` | `/docs/matching` |
 | Donation | `/api/offers/**`, `/api/reservations/**` | `/docs/donation` |
 | Partner | `/api/partners/**`, `/api/partner/hello` -> `/hello` | `/docs/partner` |
-| Impact | `/impact/**` | `/docs/impact` |
+| Impact | `/api/impact/**` | `/docs/impact` |
 | Volunteer | `/volunteer/**` | `/docs/volunteer` |
 | Surprise | `/api/surprise-baskets/**` | `/docs/surprise` |
 | User | `/api/users/**`, `/users/hello` | `/docs/user` |

@@ -5,6 +5,14 @@ server:
 spring:
   application:
     name: gateway
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # The issuer is the address written in the tokens (the one the browser uses).
+          # In Docker the keys are read through the internal address instead.
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/foodrescue}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/foodrescue/protocol/openid-connect/certs}
   cloud:
     loadbalancer:
       retry:
@@ -55,7 +63,7 @@ spring:
             - id: impact-service
               uri: "lb://${IMPACT_SERVICE_ID:IMPACT}"
               predicates:
-                - Path=/impact/**
+                - Path=/api/impact/**
             - id: volunteer-service
               uri: "lb://${VOLUNTEER_SERVICE_ID:VOLUNTEER}"
               predicates:
@@ -67,7 +75,7 @@ spring:
             - id: user-service
               uri: "lb://${USER_SERVICE_ID:USER-SERVICE}"
               predicates:
-                - Path=/api/users/**,/users/hello
+                - Path=/api/users/**,/api/notifications/**,/users/hello
 
 eureka:
   client:

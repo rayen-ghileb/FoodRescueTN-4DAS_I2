@@ -1,7 +1,6 @@
 target/
+data/
 .idea/
-.vscode/
+.mvn/
 *.iml
 .env
-.env.*
-!.env.example
