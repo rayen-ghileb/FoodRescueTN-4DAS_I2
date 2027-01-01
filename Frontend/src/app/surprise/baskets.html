@@ -1,0 +1,93 @@
+<h1>Surprise baskets</h1>
+
+@if (auth.is('DONOR')) {
+  <h2>Sell the food left in an offer</h2>
+  <form (ngSubmit)="create()" #f="ngForm">
+    <label
+      >Offer
+      <select name="offer" [(ngModel)]="form.offerId" required>
+        @for (offer of offers(); track offer.id) {
+          <option [value]="offer.id">
+            {{ offer.items[0].name }}, {{ offer.items[0].quantityAvailable }} kg left
+          </option>
+        }
+      </select>
+    </label>
+    <label>Name <input name="name" [(ngModel)]="form.name" required /></label>
+    <label
+      >Price (TND)
+      <input type="number" step="0.5" name="price" [(ngModel)]="form.price" min="0.5" required
+    /></label>
+    <label
+      >Kg per basket
+      <input type="number" step="0.1" name="weight" [(ngModel)]="form.weightKg" min="0.1" required
+    /></label>
+    <label
+      >Baskets
+      <input type="number" name="quantity" [(ngModel)]="form.quantityAvailable" min="1" required
+    /></label>
+    <label
+      >Governorate
+      <select name="governorate" [(ngModel)]="form.governorate">
+        @for (name of governorates; track name) {
+          <option>{{ name }}</option>
+        }
+      </select>
+    </label>
+    <button [disabled]="f.invalid">Sell</button>
+  </form>
+  <h2>All baskets</h2>
+}
+
+<form>
+  <label
+    >Governorate
+    <select name="filter" [(ngModel)]="filter" (ngModelChange)="load()">
+      <option value="">All</option>
+      @for (name of governorates; track name) {
+        <option>{{ name }}</option>
+      }
+    </select>
+  </label>
+  @if (auth.is('CITIZEN')) {
+    <label
+      >How many <input type="number" name="howMany" [(ngModel)]="quantity" min="1" max="10"
+    /></label>
+  }
+</form>
+<br />
+
+<div class="table">
+  <table>
+    <tr>
+      <th>Basket</th>
+      <th>Governorate</th>
+      <th>Weight</th>
+      <th>Price</th>
+      <th>Left</th>
+      <th>Status</th>
+      <th></th>
+    </tr>
+    @for (basket of baskets(); track basket.id) {
+      <tr>
+        <td>{{ basket.name }}</td>
+        <td>{{ basket.governorate }}</td>
+        <td>{{ basket.weightKg }} kg</td>
+        <td>{{ basket.price | number: '1.2-2' }} TND</td>
+        <td>{{ basket.quantityAvailable }}</td>
+        <td>{{ basket.status }}</td>
+        <td>
+          @if (auth.is('CITIZEN')) {
+            <button (click)="order(basket)">Order</button>
+          } @else if (basket.status !== 'CANCELLED') {
+            <button class="secondary" (click)="cancel(basket)">Remove</button>
+          }
+        </td>
+      </tr>
+    } @empty {
+      <tr>
+        <td colspan="7">No basket for now.</td>
+      </tr>
+    }
+  </table>
+</div>

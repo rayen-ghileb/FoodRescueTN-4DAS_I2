@@ -1,0 +1,38 @@
+<h1>Matches</h1>
+
+<form>
+  <label>Pickup time <input type="datetime-local" name="time" [(ngModel)]="pickupTime" /></label>
+</form>
+<br />
+
+<div class="table">
+  <table>
+    <tr>
+      <th>Donor</th>
+      <th>Association</th>
+      <th>Governorate</th>
+      <th>Quantity</th>
+      <th>Status</th>
+      <th></th>
+    </tr>
+    @for (match of matches(); track match.id) {
+      <tr>
+        <td>{{ partnerName(match.donorPartnerId) }}</td>
+        <td>{{ partnerName(match.associationId) }}</td>
+        <td>{{ match.governorate }}</td>
+        <td>{{ match.quantityKg }} kg</td>
+        <td>{{ match.status }}</td>
+        <td>
+          @if (match.status === 'PENDING') {
+            <button (click)="schedule(match)">Plan pickup</button>
+            <button class="secondary" (click)="cancel(match)">Cancel</button>
+          }
+        </td>
+      </tr>
+    } @empty {
+      <tr>
+        <td colspan="6">No match yet. Ask for food in "Offers".</td>
+      </tr>
+    }
+  </table>
+</div>

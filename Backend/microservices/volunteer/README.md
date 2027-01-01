@@ -4,30 +4,23 @@ Spring Boot 3.3 - Java 17 - PostgreSQL - Flyway - OpenAPI
 
 MS5 owns driver profiles, vehicles, availability windows, location history, and driver reviews. Matching & Pickup (MS2) owns pickups and delivery status; MS5 only supplies driver candidates and books/releases MS5-owned availability slots.
 
-## Run locally
+## Run
 
-Start PostgreSQL and create the `foodrescue_volunteer` database and `foodrescue_volunteer` login role. Configure these environment variables in the IntelliJ run configuration:
+With all the other services: see [RUN_GUIDE.md](../../RUN_GUIDE.md). From the IDE, start `VolunteerApplication` after `docker compose up -d --wait postgres keycloak` in `Backend`.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `DB_URL` | `jdbc:postgresql://localhost:5432/foodrescue_volunteer` | PostgreSQL JDBC URL |
-| `DB_USER` | `foodrescue_volunteer` | PostgreSQL login role |
-| `DB_PASSWORD` | Required | PostgreSQL password; do not commit it |
-| `KEYCLOAK_ISSUER_URI` | `http://localhost:8081/realms/foodrescue` | JWT issuer |
-| `KEYCLOAK_JWK_SET_URI` | `http://localhost:8081/realms/foodrescue/protocol/openid-connect/certs` | JWT signing keys |
-| `EUREKA_CLIENT_ENABLED` | `false` | Enable Eureka only when the registry is running |
+| `SERVER_PORT` | `8085` | HTTP port |
+| `DB_URL` | `jdbc:postgresql://localhost:5540/foodrescue_volunteer` | PostgreSQL JDBC URL |
+| `DB_USER` / `DB_PASSWORD` | `foodrescue_volunteer` / `volunteer_local_dev` | PostgreSQL login (local development only) |
+| `KEYCLOAK_ISSUER_URI` | `http://localhost:8180/realms/foodrescue` | JWT issuer |
+| `KEYCLOAK_JWK_SET_URI` | `http://localhost:8180/realms/foodrescue/protocol/openid-connect/certs` | JWT signing keys |
+| `EUREKA_SERVER_URL` | `http://localhost:8761/eureka/` | Eureka |
+| `SERVICE_IP` | `127.0.0.1` | Address registered in Eureka |
 
-Run the `VolunteerApplication` IntelliJ configuration, or from PowerShell:
+Flyway applies `V1__init_volunteer_schema.sql` at startup. It needs the `btree_gist` extension, already created in the database of `docker-compose.yml`.
 
-```powershell
-.\mvnw.cmd spring-boot:run
-```
-
-Flyway applies `V1__init_volunteer_schema.sql` at startup. The database role must be allowed to create the `btree_gist` extension used to prevent overlapping availability windows. If PostgreSQL denies that permission, a PostgreSQL administrator should run `CREATE EXTENSION IF NOT EXISTS btree_gist;` in `foodrescue_volunteer`.
-
-The `local-testing` profile is the default when no profile is specified. It disables API authentication and role checks so endpoints can be called directly from Swagger. Swagger UI is at `http://localhost:8080/swagger-ui/index.html`; OpenAPI JSON is at `http://localhost:8080/v3/api-docs`.
-
-Tests use the configured PostgreSQL database:
+Security is on by default: every call needs a Keycloak token with the right role. Tests use the configured PostgreSQL database:
 
 ```powershell
 .\mvnw.cmd test
@@ -35,7 +28,7 @@ Tests use the configured PostgreSQL database:
 
 ## Test APIs in Swagger locally
 
-No Swagger profile selection, authorization, accounts, or extra passwords are needed. Start the app normally with the IntelliJ `VolunteerApplication` configuration (keep your existing `DB_PASSWORD`), then open `http://localhost:8080/swagger-ui/index.html`. Local calls are unauthenticated and write to the real PostgreSQL database.
+To try the endpoints without Keycloak, start the app with `SPRING_PROFILES_ACTIVE=local-testing`, then open `http://localhost:8085/swagger-ui/index.html`. Local calls are unauthenticated and write to the real PostgreSQL database.
 
 Try this sequence:
 
@@ -51,7 +44,7 @@ Invalid input returns `400`, duplicate profiles/overlapping availability/repeate
 
 ## API access
 
-Outside the default local-testing profile, Keycloak realm roles are read from `realm_access.roles` and mapped to Spring `ROLE_*` authorities. The JWT `sub` must be a UUID and is used as the external user ID; clients cannot choose the profile owner or review author in request bodies.
+Outside the local-testing profile, Keycloak realm roles are read from `realm_access.roles` and mapped to Spring `ROLE_*` authorities. The JWT `sub` must be a UUID and is used as the external user ID; clients cannot choose the profile owner or review author in request bodies.
 
 | Role | Access |
 | --- | --- |

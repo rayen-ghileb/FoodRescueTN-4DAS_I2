@@ -1,0 +1,275 @@
+# FoodRescue TN - the whole application.
+#
+#   docker compose up -d --build --wait      start everything
+#   docker compose ps                        state of each container
+#   docker compose logs -f surprise-service  logs of one service
+#   docker compose down                      stop (add -v to also delete the data)
+#
+# Only Docker is needed. Users, passwords and ports are development defaults:
+# copy .env.example to .env to change them.
+name: foodrescue
+
+x-service: &service
+  restart: unless-stopped
+  networks: [foodrescue]
+  # Each container has its own name in the network, and "localhost" is the container itself:
+  # that is why the addresses below use postgres, eureka-server, keycloak...
+
+x-healthcheck: &healthcheck
+  interval: 5s
+  timeout: 5s
+  retries: 40
+  start_period: 20s
+
+x-java-env: &java-env
+  JAVA_TOOL_OPTIONS: ${JAVA_MEMORY:--Xmx256m -XX:+UseSerialGC -XX:TieredStopAtLevel=1}
+  EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+  # Shorter delays than the defaults (30 s), to see a stopped or restarted service quickly.
+  EUREKA_CLIENT_REGISTRYFETCHINTERVALSECONDS: 5
+  EUREKA_CLIENT_INSTANCEINFOREPLICATIONINTERVALSECONDS: 5
+  EUREKA_CLIENT_INITIALINSTANCEINFOREPLICATIONINTERVALSECONDS: 5
+  EUREKA_INSTANCE_LEASERENEWALINTERVALINSECONDS: 5
+  EUREKA_INSTANCE_LEASEEXPIRATIONDURATIONINSECONDS: 15
+  SPRING_CLOUD_LOADBALANCER_CACHE_TTL: 5s
+  # The browser gets its token from localhost, so this is the issuer written in the tokens.
+  # The services read the keys, and get their own token, inside the Docker network.
+  KEYCLOAK_ISSUER_URI: http://localhost:${KEYCLOAK_PORT:-8180}/realms/foodrescue
+  KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/foodrescue/protocol/openid-connect/certs
+  KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/foodrescue/protocol/openid-connect/token
+  RABBITMQ_HOST: rabbitmq
+  TZ: Africa/Tunis
+  RABBITMQ_USER: ${RABBITMQ_USER:-foodrescue}
+  RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-foodrescue}
+
+services:
+  # ---------- Infrastructure ----------
+  postgres:
+    <<: *service
+    image: postgis/postgis:17-3.5
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/20-foodrescue.sql:ro
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5540}:5432"
+    healthcheck:
+      <<: *healthcheck
+      # over TCP: during the first start the server only listens on its socket
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "impact_db"]
+
+  mongo:
+    <<: *service
+    image: mongo:8.0
+    command: ["mongod", "--wiredTigerCacheSizeGB", "0.25", "--quiet", "--bind_ip_all"]
+    volumes:
+      - mongo-data:/data/db
+    ports:
+      - "127.0.0.1:${MONGO_PORT:-27018}:27017"
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+
+  rabbitmq:
+    <<: *service
+    image: rabbitmq:4-management
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-foodrescue}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-foodrescue}
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    ports:
+      - "127.0.0.1:${RABBITMQ_PORT:-5672}:5672"
+      - "127.0.0.1:${RABBITMQ_UI_PORT:-15672}:15672"
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      timeout: 10s
+
+  keycloak:
+    <<: *service
+    image: quay.io/keycloak/keycloak:26.4
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT:-8180}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      JAVA_OPTS_KC_HEAP: "-Xms128m -Xmx384m"
+    volumes:
+      - ../Documentation/Keycloak:/opt/keycloak/data/import:ro
+    ports:
+      - "127.0.0.1:${KEYCLOAK_PORT:-8180}:8080"
+    healthcheck:
+      <<: *healthcheck
+      # the image has no curl
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+
+  eureka-server:
+    <<: *service
+    build: ./eureka-server
+    environment:
+      JAVA_TOOL_OPTIONS: ${JAVA_MEMORY:--Xmx256m -XX:+UseSerialGC -XX:TieredStopAtLevel=1}
+      EUREKA_SERVER_ENABLESELFPRESERVATION: "false"
+      EUREKA_SERVER_EVICTIONINTERVALTIMERINMS: 5000
+      EUREKA_SERVER_RESPONSECACHEUPDATEINTERVALMS: 3000
+    ports:
+      - "127.0.0.1:${EUREKA_PORT:-8761}:8761"
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8761/eureka/apps"]
+
+  # ---------- Entry point: the only address the front end uses ----------
+  gateway:
+    <<: *service
+    build: ./gateway
+    environment:
+      <<: *java-env
+      GATEWAY_BIND_ADDRESS: 0.0.0.0
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8090}:8090"
+    depends_on:
+      eureka-server: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8090/actuator/health"]
+
+  # ---------- Front end ----------
+  frontend:
+    <<: *service
+    build: ../Frontend
+    ports:
+      - "127.0.0.1:4200:4200"
+    depends_on:
+      gateway: { condition: service_healthy }
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:4200/"]
+
+  # ---------- Microservices: no published port, they are reached through the Gateway ----------
+  donation-service:
+    <<: *service
+    build: ./microservices/donation
+    environment:
+      <<: *java-env
+      MONGODB_URI: mongodb://mongo:27017/foodrescue_donation
+    depends_on:
+      mongo: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8081/actuator/health"]
+
+  matching-service:
+    <<: *service
+    build: ./microservices/matching
+    environment:
+      <<: *java-env
+      DB_URL: jdbc:postgresql://postgres:5432/matching_db
+      DB_USER: foodrescue_matching
+      DB_PASSWORD: matching_local_dev
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8082/actuator/health"]
+
+  partner-service:
+    <<: *service
+    build: ./microservices/partner
+    environment:
+      <<: *java-env
+      DB_URL: jdbc:h2:file:/data/partnerdb
+    volumes:
+      - partner-data:/data
+    depends_on:
+      keycloak: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8083/actuator/health"]
+
+  volunteer-service:
+    <<: *service
+    build: ./microservices/volunteer
+    environment:
+      <<: *java-env
+      DB_URL: jdbc:postgresql://postgres:5432/foodrescue_volunteer
+      DB_USER: foodrescue_volunteer
+      DB_PASSWORD: volunteer_local_dev
+    depends_on:
+      postgres: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8085/actuator/health"]
+
+  surprise-service:
+    <<: *service
+    build: ./microservices/surprise
+    environment:
+      <<: *java-env
+      DB_URL: jdbc:postgresql://postgres:5432/surprise_basket_db
+      DB_USERNAME: surprise_basket
+      DB_PASSWORD: surprise_local_dev
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8086/actuator/health"]
+
+  user-service:
+    <<: *service
+    build: ./microservices/user
+    environment:
+      <<: *java-env
+      SPRING_PROFILES_ACTIVE: postgres
+      DB_URL: jdbc:postgresql://postgres:5432/user_db
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8087/actuator/health"]
+
+  impact-service:
+    <<: *service
+    build: ./microservices/impact
+    environment:
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+      EUREKA_RENEWAL_SECONDS: 5
+      KEYCLOAK_ISSUER_URI: http://localhost:${KEYCLOAK_PORT:-8180}/realms/foodrescue
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/foodrescue/protocol/openid-connect/certs
+      DATABASE_URL: postgresql+psycopg://foodrescue_impact:impact_local_dev@postgres:5432/impact_db
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-foodrescue}:${RABBITMQ_PASSWORD:-foodrescue}@rabbitmq:5672/
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8084/actuator/health')"]
+
+networks:
+  foodrescue:
+
+volumes:
+  postgres-data:
+  mongo-data:
+  rabbitmq-data:
+  partner-data:

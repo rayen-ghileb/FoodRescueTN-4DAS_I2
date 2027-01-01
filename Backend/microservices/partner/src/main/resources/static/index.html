@@ -99,6 +99,16 @@ dialog input,dialog select,dialog textarea{width:100%;padding:9px 11px;border:1p
   </div>
 </main>
 
+<dialog id="loginDlg">
+  <form method="dialog" id="loginForm">
+    <h2>Sign in</h2>
+    <label>Username</label><input name="username" required autocomplete="username">
+    <label>Password</label><input name="password" type="password" required autocomplete="current-password">
+    <div class="err" id="loginErr"></div>
+    <div class="modal-actions"><button type="submit" class="btn">Sign in</button></div>
+  </form>
+</dialog>
+
 <dialog id="formDlg">
   <form method="dialog" id="partnerForm">
     <h2 id="formTitle">Add partner</h2>
@@ -146,8 +156,32 @@ const state = { page: 0, size: 8, totalPages: 0, editingId: null, actionId: null
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
+const KEYCLOAK = 'http://localhost:8180/realms/foodrescue/protocol/openid-connect/token';
+let token = sessionStorage.getItem('token');
+
+$('#loginForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = new FormData(event.target);
+  const body = new URLSearchParams({ client_id: 'foodrescue-web', grant_type: 'password',
+    username: form.get('username'), password: form.get('password') });
+  try {
+    const res = await fetch(KEYCLOAK, { method: 'POST', body });
+    if (!res.ok) throw new Error('Wrong username or password');
+    token = (await res.json()).access_token;
+    sessionStorage.setItem('token', token);
+    $('#loginDlg').close();
+    refresh();
+  } catch (e) { showErr($('#loginErr'), e); }
+});
+
 async function api(path, opts = {}) {
-  const res = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...opts });
+  const res = await fetch(path, { headers: { 'Content-Type': 'application/json',
+    ...(token && { Authorization: 'Bearer ' + token }) }, ...opts });
+  if (res.status === 401) {
+    if (!$('#loginDlg').open) $('#loginDlg').showModal();
+    throw new Error('Please sign in');
+  }
+  if (res.status === 403) throw new Error('Your role does not allow this');
   if (res.status === 204) return null;
   const data = await res.json().catch(() => null);
   if (!res.ok) {

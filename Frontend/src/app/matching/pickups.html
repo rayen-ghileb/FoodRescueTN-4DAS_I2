@@ -1,0 +1,54 @@
+<h1>Pickups</h1>
+
+<div class="table">
+  <table>
+    <tr>
+      <th>Number</th>
+      <th>Planned for</th>
+      <th>Status</th>
+      <th></th>
+    </tr>
+    @for (pickup of pickups(); track pickup.id) {
+      <tr>
+        <td>{{ pickup.id.slice(0, 8) }}</td>
+        <td>{{ pickup.scheduledAt | date: 'dd/MM/yyyy HH:mm' }}</td>
+        <td>{{ pickup.status }}</td>
+        <td>
+          @if (auth.is('ASSOCIATION') && pickup.status === 'SCHEDULED') {
+            <button (click)="chooseDriver(pickup)">Choose a driver</button>
+          }
+          @if (auth.is('DRIVER') && pickup.status === 'ASSIGNED') {
+            <button (click)="changeStatus(pickup, 'IN_TRANSIT')">Food picked up</button>
+          }
+          @if (auth.is('DRIVER') && pickup.status === 'IN_TRANSIT') {
+            <button (click)="changeStatus(pickup, 'DELIVERED')">Delivered</button>
+          }
+        </td>
+      </tr>
+    } @empty {
+      <tr>
+        <td colspan="4">No pickup.</td>
+      </tr>
+    }
+  </table>
+</div>
+
+@if (selected(); as pickup) {
+  <h2>Drivers available for {{ pickup.id.slice(0, 8) }}</h2>
+  @if (drivers().length) {
+    <app-driver-map [drivers]="drivers()" />
+  }
+  <table>
+    @for (driver of drivers(); track driver.driverId) {
+      <tr>
+        <td>Driver {{ driver.driverId.slice(0, 8) }}</td>
+        <td>{{ driver.distanceKm | number: '1.0-1' }} km away</td>
+        <td><button (click)="assign(driver)">Assign</button></td>
+      </tr>
+    } @empty {
+      <tr>
+        <td>No driver is available near this pickup now.</td>
+      </tr>
+    }
+  </table>
+}

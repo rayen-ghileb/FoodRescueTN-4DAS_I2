@@ -17,6 +17,9 @@ import foodrescuetn4das_i2.surprise.repository.BasketOrderRepository;
 import foodrescuetn4das_i2.surprise.repository.PaymentSimulationRepository;
 import foodrescuetn4das_i2.surprise.repository.PickupCodeRepository;
 import foodrescuetn4das_i2.surprise.repository.SurpriseBasketRepository;
+import foodrescuetn4das_i2.surprise.messaging.BasketCollected;
+import foodrescuetn4das_i2.surprise.messaging.EventOutbox;
+import foodrescuetn4das_i2.surprise.security.CurrentUser;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,6 +43,8 @@ public class BasketOrderService {
     private final BasketOrderRepository orderRepository;
     private final PickupCodeRepository pickupCodeRepository;
     private final PaymentSimulationRepository paymentRepository;
+    private final DonationStockService donationStock;
+    private final EventOutbox eventOutbox;
     private final long pickupCodeValidityHours;
     private final SecureRandom random = new SecureRandom();
 
@@ -47,15 +52,19 @@ public class BasketOrderService {
                               BasketOrderRepository orderRepository,
                               PickupCodeRepository pickupCodeRepository,
                               PaymentSimulationRepository paymentRepository,
+                              DonationStockService donationStock,
+                              EventOutbox eventOutbox,
                               @Value("${surprise.pickup-code.validity-hours:24}") long pickupCodeValidityHours) {
         this.basketRepository = basketRepository;
         this.orderRepository = orderRepository;
         this.pickupCodeRepository = pickupCodeRepository;
         this.paymentRepository = paymentRepository;
+        this.donationStock = donationStock;
+        this.eventOutbox = eventOutbox;
         this.pickupCodeValidityHours = pickupCodeValidityHours;
     }
 
-    public OrderResponse create(OrderRequest request) {
+    public OrderResponse create(OrderRequest request, CurrentUser buyer) {
         SurpriseBasket basket = basketRepository.findByIdForUpdate(request.basketId())
                 .orElseThrow(() -> new ResourceNotFoundException("Basket", request.basketId()));
 
@@ -73,7 +82,7 @@ public class BasketOrderService {
 
         BasketOrder order = new BasketOrder();
         order.setSurpriseBasket(basket);
-        order.setBuyerUserId(request.buyerUserId());
+        order.setBuyerUserId(buyer.id());
         order.setQuantity(request.quantity());
         order.setTotalPrice(basket.getPrice()
                 .multiply(BigDecimal.valueOf(request.quantity()))
@@ -93,16 +102,25 @@ public class BasketOrderService {
         payment.setStatus(PaymentStatus.PENDING);
         order.setPaymentSimulation(paymentRepository.save(payment));
 
+        // Last step: if the Donation service refuses or is down, everything above is rolled back.
+        if (basket.isLinkedToStock()) {
+            orderRepository.flush();
+            order.setReservationId(donationStock.reserve(
+                    basket.getOfferId(), basket.getFoodItemId(), kilograms(order), order.getId()));
+        }
         return OrderResponse.from(order);
     }
 
     @Transactional(readOnly = true)
-    public OrderResponse findById(UUID id) {
-        return OrderResponse.from(getOrder(id));
+    public OrderResponse findById(UUID id, CurrentUser user) {
+        return visibleTo(user, getOrder(id));
     }
 
     @Transactional(readOnly = true)
-    public List<OrderResponse> findAll(UUID buyerUserId, UUID basketId) {
+    public List<OrderResponse> findAll(UUID buyerUserId, UUID basketId, CurrentUser user) {
+        if (!user.admin() && !user.donor()) {
+            buyerUserId = user.id();
+        }
         List<BasketOrder> orders;
         if (buyerUserId != null && basketId != null) {
             orders = orderRepository.findByBuyerUserIdAndSurpriseBasketId(buyerUserId, basketId);
@@ -113,12 +131,12 @@ public class BasketOrderService {
         } else {
             orders = orderRepository.findAll();
         }
-        return orders.stream().map(OrderResponse::from).toList();
+        return orders.stream().map(order -> visibleTo(user, order)).toList();
     }
 
     /** Simulated payment: no real money is moved. */
-    public OrderResponse pay(UUID id) {
-        BasketOrder order = getOrder(id);
+    public OrderResponse pay(UUID id, CurrentUser user) {
+        BasketOrder order = lockOwnOrder(id, user);
         if (order.getStatus() != OrderStatus.RESERVED) {
             throw new BusinessRuleException("Only a RESERVED order can be paid (status " + order.getStatus() + ")");
         }
@@ -130,7 +148,7 @@ public class BasketOrderService {
     }
 
     public OrderResponse collect(UUID id, CollectRequest request) {
-        BasketOrder order = getOrder(id);
+        BasketOrder order = lockOrder(id);
         if (order.getStatus() != OrderStatus.PAID) {
             throw new BusinessRuleException("Only a PAID order can be collected (status " + order.getStatus() + ")");
         }
@@ -144,11 +162,14 @@ public class BasketOrderService {
         }
         code.setRedeemedAt(now);
         order.setStatus(OrderStatus.COLLECTED);
-        return OrderResponse.from(order);
+        if (order.getSurpriseBasket().isLinkedToStock()) {
+            eventOutbox.add(BasketCollected.of(order));
+        }
+        return OrderResponse.from(order).withoutPickupCode();
     }
 
-    public OrderResponse cancel(UUID id) {
-        BasketOrder order = getOrder(id);
+    public OrderResponse cancel(UUID id, CurrentUser user) {
+        BasketOrder order = lockOwnOrder(id, user);
         if (order.getStatus() != OrderStatus.RESERVED && order.getStatus() != OrderStatus.PAID) {
             throw new BusinessRuleException("Only a RESERVED or PAID order can be cancelled (status "
                     + order.getStatus() + ")");
@@ -161,7 +182,37 @@ public class BasketOrderService {
             basket.setStatus(BasketStatus.AVAILABLE);
         }
         order.setStatus(OrderStatus.CANCELLED);
+        if (order.getReservationId() != null) {
+            donationStock.release(order.getReservationId());
+        }
         return OrderResponse.from(order);
+    }
+
+    private static BigDecimal kilograms(BasketOrder order) {
+        return order.getSurpriseBasket().getWeightKg().multiply(BigDecimal.valueOf(order.getQuantity()));
+    }
+
+    /** A citizen only sees their own orders; the shop sees them without the pickup code. */
+    private static OrderResponse visibleTo(CurrentUser user, BasketOrder order) {
+        boolean own = order.getBuyerUserId().equals(user.id());
+        if (!own && !user.admin() && !user.donor()) {
+            throw new ResourceNotFoundException("Order", order.getId());
+        }
+        OrderResponse response = OrderResponse.from(order);
+        return own || user.admin() ? response : response.withoutPickupCode();
+    }
+
+    private BasketOrder lockOwnOrder(UUID id, CurrentUser user) {
+        BasketOrder order = lockOrder(id);
+        if (!user.admin() && !order.getBuyerUserId().equals(user.id())) {
+            throw new ResourceNotFoundException("Order", id);
+        }
+        return order;
+    }
+
+    private BasketOrder lockOrder(UUID id) {
+        return orderRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Order", id));
     }
 
     private BasketOrder getOrder(UUID id) {

@@ -1,6 +1,6 @@
 param([string]$BaseUrl='http://127.0.0.1:8090')
 . "$PSScriptRoot/Common.ps1"
-$routes=[ordered]@{matching='/api/matching/hello'; donation='/api/offers'; partner='/api/partner/hello'; impact='/impact/hello'; volunteer='/volunteer/hello'; surprise='/api/surprise-baskets/hello'; user='/users/hello'}
+$routes=[ordered]@{matching='/api/matching/hello'; donation='/api/offers'; partner='/api/partner/hello'; impact='/api/impact/hello'; volunteer='/volunteer/hello'; surprise='/api/surprise-baskets/hello'; user='/users/hello'}
 $results=@(foreach ($service in $routes.Keys) {
     foreach ($path in @($routes[$service],"/docs/$service")) {
         $r=Read-Http ($BaseUrl+$path)

@@ -1,0 +1,59 @@
+<h1>Partners</h1>
+
+<div class="table">
+  <table>
+    <tr>
+      <th>Name</th>
+      <th>Type</th>
+      <th>Governorate</th>
+      <th>Trust</th>
+      <th>Status</th>
+      <th></th>
+    </tr>
+    @for (partner of partners(); track partner.id) {
+      <tr>
+        <td>{{ partner.name }}</td>
+        <td>{{ partner.type }}</td>
+        <td>{{ partner.governorate }}</td>
+        <td>{{ partner.trustScore }}/100</td>
+        <td>{{ partner.status }}</td>
+        <td>
+          @if (auth.is('ADMIN')) {
+            @if (partner.status !== 'VERIFIED') {
+              <button (click)="verify(partner)">Verify</button>
+            } @else {
+              <button class="secondary" (click)="suspend(partner)">Suspend</button>
+            }
+          }
+        </td>
+      </tr>
+    }
+  </table>
+</div>
+
+<h2>Register a partner</h2>
+<form (ngSubmit)="register()" #f="ngForm">
+  <label>Name <input name="name" [(ngModel)]="form.name" required /></label>
+  <label
+    >Type
+    <select name="type" [(ngModel)]="form.type">
+      @for (type of types; track type) {
+        <option>{{ type }}</option>
+      }
+    </select>
+  </label>
+  <label>Email <input type="email" name="email" [(ngModel)]="form.email" required /></label>
+  <label>Address <input name="address" [(ngModel)]="form.address" required /></label>
+  <label
+    >Governorate
+    <select name="governorate" [(ngModel)]="form.governorate">
+      @for (name of governorates; track name) {
+        <option>{{ name }}</option>
+      }
+    </select>
+  </label>
+  <label
+    >Registration number <input name="number" [(ngModel)]="form.registrationNumber" required
+  /></label>
+  <button [disabled]="f.invalid">Register</button>
+</form>

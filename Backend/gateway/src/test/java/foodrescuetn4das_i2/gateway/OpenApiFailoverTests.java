@@ -13,6 +13,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import tools.jackson.databind.json.JsonMapper;
@@ -20,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = "eureka.client.enabled=false")
+@Import(TestTokens.class)
 class OpenApiFailoverTests {
     private static final Map<String, String> SERVICES = Map.of(
             "matching", "MATCHING-PICKUP-SERVICE", "donation", "DONATION-OFFER-SERVICE",
@@ -65,6 +67,7 @@ class OpenApiFailoverTests {
     private final HttpClient client = HttpClient.newHttpClient();
     private HttpResponse<String> request(String path, String method) throws Exception {
         return client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
+                .header("Authorization", "Bearer test-only")
                 .method(method, HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString());
     }
     @AfterAll static void close() { backend.stop(0); }

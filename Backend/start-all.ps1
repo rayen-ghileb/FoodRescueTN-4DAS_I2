@@ -1,90 +1,80 @@
 <#
-  FoodRescue TN - start the whole backend locally.
+  FoodRescue TN - run the services directly on this computer (for development).
+  To only show the application, "docker compose up -d --build --wait" is enough.
 
-  Each microservice runs as its OWN Spring Boot application, in its OWN window, on its OWN port.
-  Eureka, the Gateway and Matching come from this folder; every other service runs from its
-  owner's folder (one branch per teammate), next to this one in FoodSytemWeb:
+  Docker runs PostgreSQL, MongoDB, RabbitMQ and Keycloak. Each service runs in its own window:
 
-    Eureka server ............ 8761   this repo  (eureka-server)
-    API Gateway .............. 8090   this repo  (gateway)
-    matching-pickup-service .. 8082   this repo  (PostgreSQL matching_db)
-    donation-offer-service ... 8081   microservices/      (MongoDB foodrescue_donation)
-    partner-service .......... 8083   microservices/      (H2 in memory, demo data)
-    volunteer ................ 8085   microservices/      (PostgreSQL foodrescue_volunteer)
-    surprise ................. 8086   microservices/      (PostgreSQL surprise_basket_db)
-    user-service ............. 8087   microservices/      (H2 file)
+    Eureka 8761   Gateway 8090   donation 8081   matching 8082   partner 8083
+    impact 8084   volunteer 8085   surprise 8086   user 8087
 
-  First time only: .\setup-databases.ps1 (creates the PostgreSQL databases).
+  Needed: Docker Desktop, a JDK 17, and Python 3.12 for impact.
 
-  Usage (from this Backend folder):
-    .\start-all.ps1                  # start everything (jars must already be built)
-    .\start-all.ps1 -Build           # build every service first (mvnw package -DskipTests)
-    .\start-all.ps1 -SecondInstance  # also start a 2nd volunteer (8185) + 2nd partner (8183) for the load-balancer demo
-    .\start-all.ps1 -SkipMatching    # do not start matching (no PostgreSQL password at hand)
-    .\stop-all.ps1                   # stop everything
+    .\start-all.ps1 -Build              # build, then start everything
+    .\start-all.ps1                     # start (already built)
+    .\start-all.ps1 -Skip surprise      # start everything except surprise, to run it from the IDE
+    .\start-all.ps1 -SecondInstance     # also a 2nd partner (8183) and volunteer (8185): load balancing
+    .\stop-all.ps1
 #>
 param(
     [switch]$Build,
     [switch]$SecondInstance,
-    [switch]$SkipMatching
+    [string[]]$Skip = @()
 )
 $ErrorActionPreference = 'Stop'
 $Backend = $PSScriptRoot
-function Get-TeamDir([string]$Branch, [string]$Service) {
-    Join-Path $Backend "microservices\$Service"
-}
 
 # ---- Java 17 ------------------------------------------------------------------------------
-if (-not $env:JAVA_HOME -or -not (Test-Path (Join-Path $env:JAVA_HOME 'bin\java.exe'))) {
-    $jdk = Get-ChildItem (Join-Path $HOME '.jdks') -Directory -ErrorAction SilentlyContinue |
-           Where-Object Name -match '17' | Select-Object -First 1
-    if (-not $jdk) { throw 'Set JAVA_HOME to a JDK 17 (none found in ~/.jdks).' }
-    $env:JAVA_HOME = $jdk.FullName
+# Every JDK has a "release" file with its version. A newer JDK does not compile all the services.
+function Test-Jdk17([string]$Folder) {
+    $release = Join-Path $Folder 'release'
+    (Test-Path $release) -and (Test-Path (Join-Path $Folder 'bin\javac.exe')) -and
+        [bool](Select-String -Path $release -Pattern '^JAVA_VERSION="17\.' -Quiet)
 }
+$folders = @($env:JAVA_HOME) + @(
+    Get-ChildItem "$HOME\.jdks", "$env:ProgramFiles\Java", "$env:ProgramFiles\Eclipse Adoptium", "$env:ProgramFiles\Microsoft" `
+        -Directory -ErrorAction SilentlyContinue | ForEach-Object FullName)
+$jdk = $folders | Where-Object { $_ -and (Test-Jdk17 $_) } | Select-Object -First 1
+if (-not $jdk) { throw 'JDK 17 not found. In IntelliJ: File > Project Structure > SDKs > Download JDK > 17.' }
+$env:JAVA_HOME = $jdk
 $java = Join-Path $env:JAVA_HOME 'bin\java.exe'
 Write-Host "Using Java: $java"
 
-$eurekaArg = '--eureka.client.service-url.defaultZone=http://localhost:8761/eureka/'
-$volunteerArgs = "--spring.datasource.username=foodrescue_volunteer --spring.datasource.password=volunteer_local_dev $eurekaArg --eureka.instance.ip-address=127.0.0.1"
-
-# ---- Services: folder, jar, port, extra arguments -------------------------------------------
-# {port} in Args is replaced by the instance port (used for the second instances).
 $services = @(
-    @{ Name='eureka-server';           Dir=(Join-Path $Backend 'eureka-server');            Jar='eureka-server-0.0.1-SNAPSHOT.jar'; Port=8761; Args='' },
-    @{ Name='donation-offer-service';  Dir=(Get-TeamDir 'donation' 'donation');             Jar='donation-offer-service-0.0.1-SNAPSHOT.jar'; Port=8081; Args='' },
-    @{ Name='matching-pickup-service'; Dir=(Join-Path $Backend 'microservices\matching');   Jar='matching-0.0.1-SNAPSHOT.jar'; Port=8082; Args='' },
-    @{ Name='partner-service';         Dir=(Get-TeamDir 'partner' 'partner');               Jar='partner-service-1.0.0.jar'; Port=8083; Args='--server.port={port}';
-       BuildArgs='-Dstart-class=com.foodrescue.partner.PartnerServiceApplication' },
-    @{ Name='volunteer';               Dir=(Get-TeamDir 'volunteer' 'volunteer');           Jar='Volunteer-0.0.1-SNAPSHOT.jar'; Port=8085;
-       Args="--server.port={port} $volunteerArgs --eureka.instance.instance-id=Volunteer:127.0.0.1:{port}" },
-    @{ Name='surprise';                Dir=(Get-TeamDir 'Surprise' 'surprise');             Jar='Surprise-0.0.1-SNAPSHOT.jar'; Port=8086;
-       Args='--eureka.client.enabled=true --spring.datasource.url=jdbc:postgresql://localhost:5432/surprise_basket_db' },
-    @{ Name='user-service';            Dir=(Get-TeamDir 'user' 'user');                     Jar='User-0.0.1-SNAPSHOT.jar'; Port=8087;
-       Args="--server.port={port} --spring.profiles.active=default $eurekaArg" },
-    @{ Name='gateway';                 Dir=(Join-Path $Backend 'gateway');                  Jar='gateway-0.0.1-SNAPSHOT.jar'; Port=8090; Args='' }
-)
-if ($SkipMatching) { $services = $services | Where-Object Name -ne 'matching-pickup-service' }
+    @{ Name='eureka';    Dir='eureka-server';           Port=8761 },
+    @{ Name='donation';  Dir='microservices\donation';  Port=8081 },
+    @{ Name='matching';  Dir='microservices\matching';  Port=8082 },
+    @{ Name='partner';   Dir='microservices\partner';   Port=8083 },
+    @{ Name='impact';    Dir='microservices\impact';    Port=8084 },
+    @{ Name='volunteer'; Dir='microservices\volunteer'; Port=8085 },
+    @{ Name='surprise';  Dir='microservices\surprise';  Port=8086 },
+    @{ Name='user';      Dir='microservices\user';      Port=8087 },
+    @{ Name='gateway';   Dir='gateway';                 Port=8090 }
+) | Where-Object { $_.Name -notin $Skip }
+foreach ($s in $services) { $s.Dir = Join-Path $Backend $s.Dir }
 
-# ---- Optional build -------------------------------------------------------------------------
+# ---- Build ----------------------------------------------------------------------------------
 if ($Build) {
     foreach ($s in $services) {
-        Write-Host "Building $($s.Dir) ..."
+        Write-Host "Building $($s.Name) ..."
         Push-Location $s.Dir
         try {
-            $mvnArgs = @('-B', '-q', 'clean', 'package', '-DskipTests')
-            if ($s.BuildArgs) { $mvnArgs += $s.BuildArgs }
-            & (Join-Path $Backend 'gateway\mvnw.cmd') @mvnArgs
-            if ($LASTEXITCODE -ne 0) { throw "Build failed: $($s.Dir)" }
+            if ($s.Name -eq 'impact') {
+                if (-not (Test-Path '.venv')) { python -m venv .venv }
+                & .\.venv\Scripts\python.exe -m pip install -q -r requirements.txt
+            } else {
+                & (Join-Path $Backend 'gateway\mvnw.cmd') -B -q clean package -DskipTests
+            }
+            if ($LASTEXITCODE -ne 0) { throw "Build failed: $($s.Name)" }
         } finally { Pop-Location }
     }
 }
 
-# ---- Matching needs the PostgreSQL password --------------------------------------------------
-if (-not $SkipMatching -and -not $env:DB_PASSWORD) {
-    $secure = Read-Host 'PostgreSQL password for user postgres (used by matching-pickup-service)' -AsSecureString
-    $env:DB_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringAuto(
-        [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure))
-}
+# ---- Databases, RabbitMQ and Keycloak --------------------------------------------------------
+Push-Location $Backend
+try {
+    docker compose up -d --wait postgres mongo rabbitmq keycloak
+    if ($LASTEXITCODE -ne 0) { throw 'Docker is not running, or a container did not start.' }
+} finally { Pop-Location }
 
 function Test-Port([int]$Port) {
     [bool](Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue)
@@ -98,47 +88,35 @@ function Wait-Url([string]$Url, [int]$Seconds = 120) {
     return $false
 }
 
-# Opens a new PowerShell window titled "<name> :<port>" that runs the service jar from its own folder.
-function Start-Microservice($s, [int]$Port) {
-    $jar = Join-Path $s.Dir "target\$($s.Jar)"
-    if (-not (Test-Path $jar)) { throw "Missing $jar - run .\start-all.ps1 -Build first." }
-    if (Test-Port $Port) { Write-Warning "Port $Port already in use - $($s.Name) not started."; return }
-    $title = "$($s.Name) :$Port"
-    $extra = $s.Args.Replace('{port}', "$Port")
-    $cmd = "`$host.UI.RawUI.WindowTitle = '$title'; Set-Location '$($s.Dir)'; & '$java' -Xmx384m -jar '$jar' $extra"
+# Opens a window titled "<name> :<port>" that runs the service from its own folder.
+function Start-Microservice($s, [int]$Port = $s.Port) {
+    if (Test-Port $Port) { Write-Warning "Port $Port is already in use - $($s.Name) not started."; return }
+    if ($s.Name -eq 'impact') {
+        $run = "& '.\.venv\Scripts\python.exe' -m app"
+        $ready = Test-Path (Join-Path $s.Dir '.venv\Scripts\python.exe')
+    } else {
+        $jar = Get-ChildItem (Join-Path $s.Dir 'target') -Filter *.jar -ErrorAction SilentlyContinue | Select-Object -First 1
+        $run = "& '$java' -Xmx256m -jar '$($jar.FullName)'"
+        $ready = [bool]$jar
+    }
+    if (-not $ready) { throw "$($s.Name) is not built - run .\start-all.ps1 -Build first." }
+    $portVariable = if ($s.Name -eq 'gateway') { 'GATEWAY_PORT' } else { 'SERVER_PORT' }
+    $cmd = "`$host.UI.RawUI.WindowTitle = '$($s.Name) :$Port'; `$env:$portVariable = '$Port'; Set-Location '$($s.Dir)'; $run"
     Start-Process powershell -ArgumentList @('-NoExit', '-Command', $cmd) | Out-Null
-    Write-Host "Started $title"
+    Write-Host "Started $($s.Name) :$Port"
 }
 
-# 1) Eureka first: every other service registers with it.
-Start-Microservice ($services | Where-Object Name -eq 'eureka-server') 8761
-Write-Host 'Waiting for Eureka on http://localhost:8761 ...'
+# Eureka first: every other service registers with it.
+$services | Where-Object Name -eq 'eureka' | ForEach-Object { Start-Microservice $_ }
 if (-not (Wait-Url 'http://localhost:8761/eureka/apps')) { throw 'Eureka did not start - read its window.' }
-
-# 2) The business microservices.
-foreach ($s in $services | Where-Object { $_.Name -notin @('eureka-server', 'gateway') }) {
-    Start-Microservice $s $s.Port
-}
+$services | Where-Object Name -ne 'eureka' | ForEach-Object { Start-Microservice $_ }
 if ($SecondInstance) {
-    Start-Microservice ($services | Where-Object Name -eq 'volunteer') 8185
-    Start-Microservice ($services | Where-Object Name -eq 'partner-service') 8183
+    $services | Where-Object Name -eq 'partner' | ForEach-Object { Start-Microservice $_ 8183 }
+    $services | Where-Object Name -eq 'volunteer' | ForEach-Object { Start-Microservice $_ 8185 }
 }
-
-# 3) The API Gateway last (single entry point).
-Start-Microservice ($services | Where-Object Name -eq 'gateway') 8090
-Write-Host 'Waiting for the Gateway on http://localhost:8090 ...'
-Wait-Url 'http://localhost:8090/actuator/health' | Out-Null
 
 Write-Host ''
-Write-Host '==================== FoodRescue TN is starting ====================' -ForegroundColor Green
-Write-Host 'Eureka dashboard ........ http://localhost:8761'
-Write-Host 'Gateway Swagger (all) ... http://localhost:8090/swagger-ui.html'
-Write-Host 'Through the Gateway:'
-Write-Host '  http://localhost:8090/api/offers                  -> donation-offer-service'
-Write-Host '  http://localhost:8090/api/matching/hello          -> matching-pickup-service'
-Write-Host '  http://localhost:8090/api/partners                -> partner-service'
-Write-Host '  http://localhost:8090/api/drivers/me              -> volunteer'
-Write-Host '  http://localhost:8090/api/surprise-baskets        -> surprise'
-Write-Host '  http://localhost:8090/api/users                   -> user-service'
-Write-Host 'Services need ~30-60 s to appear in Eureka and be routable by the Gateway.'
-Write-Host 'Full guide: RUN_GUIDE.md'
+Write-Host 'Wait about one minute, until the services are in Eureka: http://localhost:8761' -ForegroundColor Green
+Write-Host 'Swagger of all the services ..... http://localhost:8090/swagger-ui.html'
+Write-Host 'Keycloak (admin / admin) ........ http://localhost:8180'
+Write-Host 'RabbitMQ (foodrescue/foodrescue)  http://localhost:15672'

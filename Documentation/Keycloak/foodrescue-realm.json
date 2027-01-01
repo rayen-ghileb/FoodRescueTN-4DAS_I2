@@ -1,0 +1,214 @@
+{
+  "realm": "foodrescue",
+  "enabled": true,
+  "displayName": "FoodRescue TN",
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "accessTokenLifespan": 3600,
+  "roles": {
+    "realm": [
+      {
+        "name": "DONOR",
+        "description": "Restaurant, bakery or shop that gives food"
+      },
+      {
+        "name": "ASSOCIATION",
+        "description": "Charity that receives food"
+      },
+      {
+        "name": "DRIVER",
+        "description": "Volunteer driver"
+      },
+      {
+        "name": "CITIZEN",
+        "description": "Buys surprise baskets"
+      },
+      {
+        "name": "ADMIN",
+        "description": "Platform administrator"
+      },
+      {
+        "name": "SERVICE",
+        "description": "Another FoodRescue microservice"
+      },
+      {
+        "name": "MS2",
+        "description": "Matching & Pickup, when it calls Volunteer Driver"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "foodrescue-web",
+      "description": "Front end, Swagger and Postman",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": [
+        "http://localhost:4200/*"
+      ],
+      "webOrigins": [
+        "http://localhost:4200",
+        "http://localhost:8083",
+        "http://localhost:8090"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:4200/*"
+      }
+    },
+    {
+      "clientId": "donation-service",
+      "description": "Service-to-service calls (client credentials)",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "donation-service-dev-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false
+    },
+    {
+      "clientId": "matching-service",
+      "description": "Service-to-service calls (client credentials)",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "matching-service-dev-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false
+    },
+    {
+      "clientId": "surprise-service",
+      "description": "Service-to-service calls (client credentials)",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "surprise-service-dev-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false
+    }
+  ],
+  "users": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "username": "admin",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "admin@foodrescue.tn",
+      "firstName": "Admin",
+      "lastName": "FoodRescue",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ADMIN"
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "username": "donor",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "donor@foodrescue.tn",
+      "firstName": "Medina",
+      "lastName": "Bakery",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "DONOR"
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "username": "association",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "association@foodrescue.tn",
+      "firstName": "Baraka",
+      "lastName": "Association",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ASSOCIATION"
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000004",
+      "username": "driver",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "driver@foodrescue.tn",
+      "firstName": "Sami",
+      "lastName": "Driver",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "DRIVER"
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000005",
+      "username": "citizen",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "citizen@foodrescue.tn",
+      "firstName": "Amira",
+      "lastName": "Citizen",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "CITIZEN"
+      ]
+    },
+    {
+      "username": "service-account-donation-service",
+      "enabled": true,
+      "serviceAccountClientId": "donation-service",
+      "realmRoles": [
+        "SERVICE"
+      ]
+    },
+    {
+      "username": "service-account-matching-service",
+      "enabled": true,
+      "serviceAccountClientId": "matching-service",
+      "realmRoles": [
+        "SERVICE",
+        "MS2"
+      ]
+    },
+    {
+      "username": "service-account-surprise-service",
+      "enabled": true,
+      "serviceAccountClientId": "surprise-service",
+      "realmRoles": [
+        "SERVICE"
+      ]
+    }
+  ]
+}

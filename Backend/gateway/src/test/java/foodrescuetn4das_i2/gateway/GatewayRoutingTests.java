@@ -12,6 +12,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import tools.jackson.databind.json.JsonMapper;
@@ -19,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {"eureka.client.enabled=false", "foodrescue.docs.user.path=/user-docs"})
+@Import(TestTokens.class)
 class GatewayRoutingTests {
     private static final HttpServer backend;
     private static final int stoppedPort;
@@ -71,8 +73,11 @@ class GatewayRoutingTests {
     @LocalServerPort int port;
     private final HttpClient client = HttpClient.newHttpClient();
     private URI uri(String path) { return URI.create("http://127.0.0.1:" + port + path); }
-    private HttpResponse<String> get(String path) throws Exception {
-        return client.send(HttpRequest.newBuilder(uri(path)).GET().build(), HttpResponse.BodyHandlers.ofString());
+    private HttpResponse<String> get(String path) throws Exception { return get(path, "test-only"); }
+    private HttpResponse<String> get(String path, String token) throws Exception {
+        var request = HttpRequest.newBuilder(uri(path)).GET();
+        if (token != null) request.header("Authorization", "Bearer " + token);
+        return client.send(request.build(), HttpResponse.BodyHandlers.ofString());
     }
     @AfterAll static void close() { backend.stop(0); }
 
@@ -98,7 +103,7 @@ class GatewayRoutingTests {
         assertEquals(404, get("/hello").statusCode());
     }
     @Test void missingAndStoppedServicesReturn503() throws Exception {
-        for (String path : new String[]{"/api/offers", "/api/reservations/id", "/impact/hello", "/volunteer/hello", "/docs/donation"}) {
+        for (String path : new String[]{"/api/offers", "/api/reservations/id", "/api/impact/hello", "/volunteer/hello", "/docs/donation"}) {
             assertEquals(503, get(path).statusCode(), path);
         }
     }
@@ -128,6 +133,29 @@ class GatewayRoutingTests {
         var partner = JsonMapper.builder().build().readTree(get("/docs/partner").body());
         assertTrue(partner.get("paths").has("/api/partner/hello")); assertFalse(partner.get("paths").has("/hello"));
         assertEquals("/api/surprise-baskets/v3/api-docs", get("/docs/surprise").headers().firstValue("X-Seen-Path").orElseThrow());
+    }
+    @Test void businessRoutesNeedAValidToken() throws Exception {
+        for (String token : new String[]{null, "expired"}) {
+            var response = get("/api/partners", token);
+            assertEquals(401, response.statusCode());
+            assertTrue(response.headers().firstValue("WWW-Authenticate").orElseThrow().startsWith("Bearer"));
+        }
+        assertEquals(422, get("/api/partners", "test-only").statusCode(), "reaches the service");
+    }
+    @Test void adminRoutesNeedTheAdminRole() throws Exception {
+        assertEquals(403, get("/api/admin/drivers", "test-only").statusCode());
+        assertEquals(503, get("/api/admin/drivers", "admin").statusCode(), "allowed, but the test service is stopped");
+    }
+    @Test void documentationAndHelloStayPublic() throws Exception {
+        for (String path : new String[]{"/docs/matching", "/swagger-ui.html", "/actuator/health"}) {
+            assertNotEquals(401, get(path, null).statusCode(), path);
+        }
+        assertEquals(422, get("/api/matching/hello", null).statusCode(), "reaches the service");
+    }
+    @Test void a401CarriesTheCorsHeaders() throws Exception {
+        var response = client.send(HttpRequest.newBuilder(uri("/api/pickups")).GET().header("Origin", "http://localhost:4200").build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(401, response.statusCode());
+        assertEquals("http://localhost:4200", response.headers().firstValue("Access-Control-Allow-Origin").orElseThrow());
     }
     @Test void protectedDocumentationRemainsProtected() throws Exception {
         var response = get("/docs/user"); assertEquals(401, response.statusCode());
